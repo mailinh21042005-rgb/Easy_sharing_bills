@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql" // không có url ở đây (v7)
+}
+
+enum GroupRole {
+  ADMIN
+  MEMBER
+}
+
+enum FriendStatus {
+  PENDING
+  ACCEPTED
+  BLOCKED
+}
+
+model Role {
+  id        Int    @id @default(autoincrement())
+  role_name String @unique @db.VarChar(50)
+  users     User[]
+
+  @@map("Roles")
+}
+
+model User {
+  id                 Int     @id @default(autoincrement())
+  hodem              String  @db.VarChar(20)
+  tenlot             String? @db.VarChar(20)
+  ten                String  @db.VarChar(10)
+  username           String  @unique @db.VarChar(50)
+  email              String  @unique @db.VarChar(50)
+  dienthoai          String? @db.Char(10)
+  password_hash      String
+  role_id            Int     @default(2)
+  role               Role    @relation(fields: [role_id], references: [id])
+  avatar             String?
+  diaChi             String? @db.VarChar(255)
+  isDiaChiPublic     Boolean @default(false)
+  soTaiKhoan         String? @db.VarChar(50)
+  isSoTaiKhoanPublic Boolean @default(false)
+  nganHang           String? @db.VarChar(100)
+  isNganHangPublic   Boolean @default(false)
+  createdGroups          Group[]       @relation("GroupCreator")
+  groupMemberships       GroupMember[]
+  sentFriendRequests     Friend[]      @relation("UserFriends")
+  receivedFriendRequests Friend[]      @relation("FriendOfUsers")
+  chatMessages           ChatMessage[]
+
+  @@map("Users")
+}
+
+model Group {
+  id         Int      @id @default(autoincrement())
+  name       String   @db.VarChar(100)
+  created_by Int
+  created_at DateTime @default(now())
+
+  creator  User          @relation("GroupCreator", fields: [created_by], references: [id])
+  members  GroupMember[]
+  messages ChatMessage[]
+
+  @@map("Groups")
+}
+
+model GroupMember {
+  group_id     Int
+  user_id      Int
+  role         GroupRole @default(MEMBER)
+  joined_at    DateTime  @default(now())
+  last_read_at DateTime?
+
+  group Group @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [user_id], references: [id])
+
+  @@id([group_id, user_id])
+  @@map("GroupMembers")
+}
+
+model Friend {
+  user_id    Int
+  friend_id  Int
+  status     FriendStatus @default(PENDING)
+  created_at DateTime     @default(now())
+
+  user   User @relation("UserFriends", fields: [user_id], references: [id])
+  friend User @relation("FriendOfUsers", fields: [friend_id], references: [id])
+
+  @@id([user_id, friend_id])
+  @@map("Friends")
+}
+
+model ChatMessage {
+  id         Int      @id @default(autoincrement())
+  group_id   Int
+  user_id    Int
+  message    String
+  created_at DateTime @default(now())
+
+  group Group @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [user_id], references: [id])
+
+  @@map("ChatMessages")
+}
