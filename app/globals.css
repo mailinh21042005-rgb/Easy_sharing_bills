@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  --background: #f8f6f0;
+  --surface: #ffffff;
+  --surface-soft: #f5f3ed;
+
+  --primary: #6f5aa8;
+  --primary-hover: #5e4b91;
+  --primary-soft: #eee9f8;
+  --primary-text: #ffffff;
+
+  --text: #24332d;
+  --text-muted: #52645c;
+  --text-soft: #7b8580;
+
+  --success: #356b52;
+  --success-soft: #e4eee8;
+
+  --danger: #a6535c;
+  --danger-soft: #f8dfe2;
+
+  --warning: #8a752e;
+  --warning-soft: #f6e9b8;
+
+  --pink: #f8dfe2;
+  --yellow: #f6e9b8;
+
+  --border: #ebe8df;
+  --border-strong: #d9d5ca;
+
+  --button-primary: #6f5aa8;
+  --button-primary-hover: #5e4b91;
+  --button-primary-text: #ffffff;
+
+  --button-secondary: #ffffff;
+  --button-secondary-hover: #f5f3ed;
+  --button-secondary-text: #24332d;
+
+  --icon-background: #f5f3ed;
+  --icon-color: #6f5aa8;
+  --avatar-background: #eee9f8;
+  --avatar-text: #6f5aa8;
+
+  --stat-default: #ffffff;
+  --stat-green: #eee9f8;
+  --stat-yellow: #f6e9b8;
+  --stat-pink: #f8dfe2;
+
+  --shadow: rgba(36, 51, 45, 0.08);
+}
+
+html.dark {
+  --background: #08050e;
+  --surface: #120e18;
+  --surface-soft: #1a1423;
+
+  --primary: #9f54ff;
+  --primary-hover: #b67aff;
+  --primary-soft: #251442;
+  --primary-text: #ffffff;
+
+  --text: #ffffff;
+  --text-muted: #8a869d;
+  --text-soft: #5b5671;
+
+  --success: #0ad171;
+  --success-soft: #083b24;
+
+  --danger: #ff3366;
+  --danger-soft: #4a1223;
+
+  --warning: #ffb800;
+  --warning-soft: #382900;
+
+  --pink: #351528;
+  --yellow: #382e14;
+
+  --border: #231b31;
+  --border-strong: #36294a;
+
+  --button-primary: #9f54ff;
+  --button-primary-hover: #b67aff;
+  --button-primary-text: #ffffff;
+
+  --button-secondary: #16111f;
+  --button-secondary-hover: #231b31;
+  --button-secondary-text: #ffffff;
+
+  --icon-background: #1e1332;
+  --icon-color: #9f54ff;
+  --avatar-background: #251442;
+  --avatar-text: #9f54ff;
+
+  --stat-default: #120e18;
+  --stat-green: #0d1a16;
+  --stat-yellow: #1a170f;
+  --stat-pink: #1c1015;
+
+  --shadow: rgba(0, 0, 0, 0.6);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--text);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+}
