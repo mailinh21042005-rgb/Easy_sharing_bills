@@ -5,124 +5,204 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 
-  --background: #f8f6f0;
-  --surface: #ffffff;
-  --surface-soft: #f5f3ed;
+  /* ===== Light Mode: Cyber-Pastel (Trắng - Hồng - Xanh dương - Tím) ===== */
+  --background: #f9f7ff;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-soft: rgba(244, 240, 255, 0.75);
 
-  --primary: #6f5aa8;
-  --primary-hover: #5e4b91;
-  --primary-soft: #eee9f8;
+  --primary: #7b61ff;
+  --primary-hover: #6548f5;
+  --primary-soft: rgba(123, 97, 255, 0.12);
   --primary-text: #ffffff;
 
-  --text: #24332d;
-  --text-muted: #52645c;
-  --text-soft: #7b8580;
+  --accent-pink: #f472b6;
+  --accent-blue: #60a5fa;
+  --accent-violet: #a78bfa;
 
-  --success: #356b52;
-  --success-soft: #e4eee8;
+  --text: #1c1830;
+  --text-muted: #5a5475;
+  --text-soft: #8983a3;
 
-  --danger: #a6535c;
-  --danger-soft: #f8dfe2;
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.14);
 
-  --warning: #8a752e;
-  --warning-soft: #f6e9b8;
+  --danger: #f43f5e;
+  --danger-soft: rgba(244, 63, 94, 0.14);
 
-  --pink: #f8dfe2;
-  --yellow: #f6e9b8;
+  --warning: #d97706;
+  --warning-soft: rgba(245, 158, 11, 0.16);
 
-  --border: #ebe8df;
-  --border-strong: #d9d5ca;
+  --pink: #fce7f3;
+  --yellow: #fef3c7;
 
-  --button-primary: #6f5aa8;
-  --button-primary-hover: #5e4b91;
+  --border: rgba(123, 97, 255, 0.18);
+  --border-strong: rgba(123, 97, 255, 0.38);
+
+  --button-primary: linear-gradient(135deg, #7b61ff 0%, #60a5fa 100%);
+  --button-primary-hover: #6548f5;
   --button-primary-text: #ffffff;
 
-  --button-secondary: #ffffff;
-  --button-secondary-hover: #f5f3ed;
-  --button-secondary-text: #24332d;
+  --button-secondary: rgba(255, 255, 255, 0.8);
+  --button-secondary-hover: rgba(244, 240, 255, 0.95);
+  --button-secondary-text: #1c1830;
 
-  --icon-background: #f5f3ed;
-  --icon-color: #6f5aa8;
-  --avatar-background: #eee9f8;
-  --avatar-text: #6f5aa8;
+  --icon-background: rgba(123, 97, 255, 0.12);
+  --icon-color: #7b61ff;
+  --avatar-background: rgba(244, 114, 182, 0.18);
+  --avatar-text: #7b61ff;
 
-  --stat-default: #ffffff;
-  --stat-green: #eee9f8;
-  --stat-yellow: #f6e9b8;
-  --stat-pink: #f8dfe2;
+  --stat-default: rgba(255, 255, 255, 0.72);
+  --stat-green: rgba(224, 242, 254, 0.75);
+  --stat-yellow: rgba(243, 232, 255, 0.75);
+  --stat-pink: rgba(252, 231, 243, 0.75);
 
-  --shadow: rgba(36, 51, 45, 0.08);
+  --hud-corner: #7b61ff;
+  --shadow: rgba(123, 97, 255, 0.12);
 }
 
 html.dark {
-  --background: #08050e;
-  --surface: #120e18;
-  --surface-soft: #1a1423;
+  /* ===== Dark Mode: Obsidian Gold HUD (Đen - Vàng Gold - Trắng) ===== */
+  --background: #060609;
+  --surface: rgba(15, 15, 20, 0.76);
+  --surface-soft: rgba(24, 23, 30, 0.82);
 
-  --primary: #9f54ff;
-  --primary-hover: #b67aff;
-  --primary-soft: #251442;
-  --primary-text: #ffffff;
+  --primary: #f5c84c;
+  --primary-hover: #ffd970;
+  --primary-soft: rgba(245, 200, 76, 0.14);
+  --primary-text: #09090c;
+
+  --accent-pink: #f5c84c;
+  --accent-blue: #ffffff;
+  --accent-violet: #d4a024;
 
   --text: #ffffff;
-  --text-muted: #8a869d;
-  --text-soft: #5b5671;
+  --text-muted: #a1a1aa;
+  --text-soft: #6b6b76;
 
-  --success: #0ad171;
-  --success-soft: #083b24;
+  --success: #22c55e;
+  --success-soft: rgba(34, 197, 94, 0.15);
 
-  --danger: #ff3366;
-  --danger-soft: #4a1223;
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.15);
 
-  --warning: #ffb800;
-  --warning-soft: #382900;
+  --warning: #f5c84c;
+  --warning-soft: rgba(245, 200, 76, 0.18);
 
-  --pink: #351528;
-  --yellow: #382e14;
+  --pink: #291820;
+  --yellow: #292211;
 
-  --border: #231b31;
-  --border-strong: #36294a;
+  --border: rgba(245, 200, 76, 0.2);
+  --border-strong: rgba(245, 200, 76, 0.55);
 
-  --button-primary: #9f54ff;
-  --button-primary-hover: #b67aff;
-  --button-primary-text: #ffffff;
+  --button-primary: #f5c84c;
+  --button-primary-hover: #ffd970;
+  --button-primary-text: #09090c;
 
-  --button-secondary: #16111f;
-  --button-secondary-hover: #231b31;
+  --button-secondary: rgba(20, 20, 26, 0.85);
+  --button-secondary-hover: rgba(34, 32, 40, 0.95);
   --button-secondary-text: #ffffff;
 
-  --icon-background: #1e1332;
-  --icon-color: #9f54ff;
-  --avatar-background: #251442;
-  --avatar-text: #9f54ff;
+  --icon-background: rgba(245, 200, 76, 0.12);
+  --icon-color: #f5c84c;
+  --avatar-background: rgba(245, 200, 76, 0.16);
+  --avatar-text: #f5c84c;
 
-  --stat-default: #120e18;
-  --stat-green: #0d1a16;
-  --stat-yellow: #1a170f;
-  --stat-pink: #1c1015;
+  --stat-default: rgba(15, 15, 20, 0.78);
+  --stat-green: rgba(14, 26, 20, 0.8);
+  --stat-yellow: rgba(32, 26, 12, 0.8);
+  --stat-pink: rgba(32, 14, 20, 0.8);
 
-  --shadow: rgba(0, 0, 0, 0.6);
+  --hud-corner: #f5c84c;
+  --shadow: rgba(0, 0, 0, 0.75);
 }
 
-* {
-  box-sizing: border-box;
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--background);
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+  }
 }
 
-html {
-  scroll-behavior: smooth;
-  background: var(--background);
+/* Thẻ kính mờ + hiệu ứng góc ngắm HUD (⌜ ⌝ ⌞ ⌟) */
+.hud-card {
+  position: relative;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 30px var(--shadow);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background: var(--background);
-  color: var(--text);
+.hud-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 24px var(--primary-soft), 0 10px 32px var(--shadow);
 }
 
-h1,
-h2,
-h3 {
-  margin: 0;
+.hud-card::before,
+.hud-card::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  border-color: var(--hud-corner);
+  opacity: 0.75;
+  transition: opacity 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+
+.hud-card::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--hud-corner);
+  border-left: 2px solid var(--hud-corner);
+  border-top-left-radius: 10px;
+}
+
+.hud-card::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--hud-corner);
+  border-right: 2px solid var(--hud-corner);
+  border-bottom-right-radius: 10px;
+}
+
+.hud-card:hover::before,
+.hud-card:hover::after {
+  opacity: 1;
+  width: 18px;
+  height: 18px;
+}
+
+/* Animation quay chậm cho vòng quỹ đạo nền */
+@keyframes slow-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.animate-orbit {
+  animation: slow-spin 90s linear infinite;
 }

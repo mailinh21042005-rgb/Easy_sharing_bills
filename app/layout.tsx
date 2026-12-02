@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
+import Background from "@/components/Background";
 
 const montserrat = Montserrat({
   subsets: ["latin", "vietnamese"],
@@ -21,10 +22,13 @@ export default function RootLayout({
   return (
     <html lang="vi" suppressHydrationWarning>
       <body
-        className={`${montserrat.className} min-h-screen bg-[var(--background)] text-[var(--text)]`}
+        className={`${montserrat.className} relative min-h-screen bg-[var(--background)] text-[var(--text)]`}
       >
-        <Navbar />
-        {children}
+        <Background />
+        <div className="relative z-10">
+          <Navbar />
+          {children}
+        </div>
       </body>
     </html>
   );
