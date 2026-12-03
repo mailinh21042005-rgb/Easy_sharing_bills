@@ -4,6 +4,8 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.0",
     "prisma": "^7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
@@ -16,6 +18,7 @@
     "next": "^16.4.6",
     "pg": "^8.23.1",
     "postcss": "^8.5.34",
+    "pulsoicon-react": "^6.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "socket.io-client": "^4.8.4",
@@ -25,6 +28,7 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "lint": "eslint"
   }
 }

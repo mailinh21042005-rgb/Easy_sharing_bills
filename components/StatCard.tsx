@@ -1,9 +1,11 @@
+import type { ReactNode } from "react";
+
 interface StatCardProps {
   label: string;
   value: string;
   subtext?: string;
   tone?: "default" | "success" | "danger" | "primary";
-  icon: string;
+  icon: ReactNode;
 }
 
 export default function StatCard({
@@ -28,7 +30,7 @@ export default function StatCard({
         <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           {label}
         </span>
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--icon-background)] text-lg">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--icon-background)] text-[var(--icon-color)]">
           {icon}
         </div>
       </div>

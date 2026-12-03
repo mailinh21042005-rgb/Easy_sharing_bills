@@ -1,7 +1,9 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 interface GroupCardProps {
-  icon: string;
+  icon: ReactNode;
   name: string;
   transactions: number;
   amount: string;
@@ -18,7 +20,7 @@ export default function GroupCard({
   return (
     <div className="hud-card rounded-3xl p-6">
       <div className="flex items-start justify-between">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-2xl">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-[var(--icon-color)]">
           {icon}
         </div>
         <span className="rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-1 text-xs font-medium text-[var(--text-muted)]">

@@ -25,7 +25,7 @@ export default function RootLayout({
         className={`${montserrat.className} relative min-h-screen bg-[var(--background)] text-[var(--text)]`}
       >
         <Background />
-        <div className="relative z-10">
+        <div className="relative z-10 pb-24 xl:pb-0">
           <Navbar />
           {children}
         </div>

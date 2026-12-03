@@ -396,7 +396,7 @@ export default function Background() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none fixed inset-0 -z-0 overflow-hidden"
     >
       {/* Lớp hào quang nền */}
       {isDark ? (
@@ -416,10 +416,10 @@ export default function Background() {
         </>
       ) : (
         <>
-          <div className="absolute left-1/2 top-1/2 h-[540px] w-[540px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80 blur-[100px]" />
-          <div className="absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full bg-[#f9a8d4]/35 blur-[110px]" />
-          <div className="absolute -right-24 top-[5%] h-[500px] w-[500px] rounded-full bg-[#93c5fd]/35 blur-[110px]" />
-          <div className="absolute -bottom-32 left-[20%] h-[540px] w-[540px] rounded-full bg-[#c4b5fd]/35 blur-[120px]" />
+          <div className="absolute left-1/2 top-1/2 h-[580px] w-[580px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 blur-[120px]" />
+          <div className="absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full bg-[#f9a8d4]/15 blur-[130px]" />
+          <div className="absolute -right-24 top-[5%] h-[500px] w-[500px] rounded-full bg-[#93c5fd]/15 blur-[130px]" />
+          <div className="absolute -bottom-32 left-[20%] h-[540px] w-[540px] rounded-full bg-[#c4b5fd]/15 blur-[140px]" />
         </>
       )}
 

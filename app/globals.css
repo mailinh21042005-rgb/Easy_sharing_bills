@@ -142,7 +142,7 @@ html.dark {
   }
 }
 
-/* Thẻ kính mờ + hiệu ứng góc ngắm HUD (⌜ ⌝ ⌞ ⌟) */
+/* Thẻ kính mờ gọn gàng (đã bỏ góc ngắm HUD) */
 .hud-card {
   position: relative;
   background: var(--surface);
@@ -156,41 +156,6 @@ html.dark {
 .hud-card:hover {
   border-color: var(--border-strong);
   box-shadow: 0 0 24px var(--primary-soft), 0 10px 32px var(--shadow);
-}
-
-.hud-card::before,
-.hud-card::after {
-  content: "";
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  pointer-events: none;
-  border-color: var(--hud-corner);
-  opacity: 0.75;
-  transition: opacity 0.25s ease, width 0.25s ease, height 0.25s ease;
-}
-
-.hud-card::before {
-  top: -1px;
-  left: -1px;
-  border-top: 2px solid var(--hud-corner);
-  border-left: 2px solid var(--hud-corner);
-  border-top-left-radius: 10px;
-}
-
-.hud-card::after {
-  bottom: -1px;
-  right: -1px;
-  border-bottom: 2px solid var(--hud-corner);
-  border-right: 2px solid var(--hud-corner);
-  border-bottom-right-radius: 10px;
-}
-
-.hud-card:hover::before,
-.hud-card:hover::after {
-  opacity: 1;
-  width: 18px;
-  height: 18px;
 }
 
 /* Animation quay chậm cho vòng quỹ đạo nền */

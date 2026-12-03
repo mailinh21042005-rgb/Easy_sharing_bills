@@ -1,23 +1,31 @@
 "use client";
 
-import ThemeToggle from "./ThemeToggle";
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
-import { getSocket } from "@/lib/socket";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Bell,
+  Gamepad2,
+  Home,
+  LogOut,
+  Receipt,
+  Sparkles,
+  UserPlus,
+  Users,
+} from "pulsoicon-react";
+import ThemeToggle from "./ThemeToggle";
 
 interface StoredUser {
   id: number;
-  ten: string;
-  username: string;
+  ten?: string;
 }
 
-const NAV_LINKS = [
-  { href: "/", label: "Trang chủ", icon: "🏠" },
-  { href: "/groups", label: "Nhóm của tôi", icon: "👥", hasDot: true },
-  { href: "/notifications", label: "Thông báo", icon: "🔔", clearsNotif: true },
-  { href: "/scan-bill", label: "Quét bill", icon: "🧾" },
-  { href: "/minigames", label: "Minigame", icon: "🎮" },
+const NAV_ITEMS = [
+  { href: "/", label: "Trang chủ", icon: Home },
+  { href: "/groups", label: "Nhóm của tôi", icon: Users, hasBadge: true },
+  { href: "/scan-bill", label: "Quét bill", icon: Receipt },
+  { href: "/notifications", label: "Thông báo", icon: Bell },
+  { href: "/minigames", label: "Minigame", icon: Gamepad2 },
 ];
 
 export default function Navbar() {
@@ -25,8 +33,8 @@ export default function Navbar() {
   const [hasNewNotif, setHasNewNotif] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
   const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
     const userStr = localStorage.getItem("user");
@@ -38,20 +46,6 @@ export default function Navbar() {
       }
     }
   }, []);
-
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const socket = getSocket();
-    socket.emit("userLogin", user.id);
-
-    const handleNotification = () => setHasNewNotif(true);
-    socket.on("newNotification", handleNotification);
-
-    return () => {
-      socket.off("newNotification", handleNotification);
-    };
-  }, [user]);
 
   useEffect(() => {
     const handleClearNotif = () => setHasNewNotif(false);
@@ -85,152 +79,151 @@ export default function Navbar() {
     router.push("/login");
   };
 
-  const isActive = (href: string) =>
-    href === "/"
-      ? pathname === "/" || pathname === "/dashboard"
-      : pathname?.startsWith(href);
-
- return (
-    <header className="sticky top-0 z-40 backdrop-blur-md">
-      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-10">        {/* Logo */}
-        <Link
-          href="/"
-          className="group flex shrink-0 items-center gap-3 transition"
-        >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl [background:var(--button-primary)] text-lg text-[var(--button-primary-text)] shadow-[0_0_16px_var(--primary-soft)] transition group-hover:scale-105">
-            ✦
-          </div>
-          <div className="hidden sm:flex flex-col">
-            <span className="text-lg font-bold tracking-wider uppercase text-[var(--text)] leading-none">
-              Share <span className="text-[var(--primary)]">Money</span>
+  return (
+    <>
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 backdrop-blur-md">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-10">
+          {/* Logo */}
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-3 transition hover:opacity-80"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl [background:var(--button-primary)] text-[var(--button-primary-text)]">
+              <Sparkles size={20} />
+            </div>
+            <span className="hidden text-xl font-semibold tracking-tight text-[var(--primary)] sm:block">
+              Share Money
             </span>
-            <span className="mt-0.5 text-[10px] tracking-[0.2em] uppercase text-[var(--text-soft)]">
-              Split System
-            </span>
-          </div>
-        </Link>
+          </Link>
 
-        {/* Desktop Navigation */}
-        <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2 py-1.5">
-          {NAV_LINKS.map((item) => {
-            const active = isActive(item.href);
+          {/* Desktop Navigation (>= 1280px) - Bọc khung viên thuốc */}
+          <div className="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-sm backdrop-blur-md xl:flex">
+            {NAV_ITEMS.map(({ href, label, hasBadge }) => {
+              const isActive = pathname === href;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => {
+                    if (href === "/groups" || href === "/notifications") {
+                      setHasNewNotif(false);
+                    }
+                  }}
+                  className={`relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition ${
+                    isActive
+                      ? "[background:var(--button-primary)] font-semibold text-[var(--button-primary-text)] shadow-sm"
+                      : "font-medium text-[var(--text-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {label}
+                  {hasBadge && hasNewNotif && (
+                    <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--danger)]" />
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Right Controls */}
+          <div className="flex shrink-0 items-center gap-3">
+            <ThemeToggle />
+
+            {isLoggedIn ? (
+              <div className="relative flex items-center gap-3" ref={dropdownRef}>
+                <button
+                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                  className="flex items-center gap-2 transition hover:opacity-80 focus:outline-none sm:gap-3"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] font-semibold text-[var(--avatar-text)] shadow-sm">
+                    {avatarLetter}
+                  </div>
+                  <span className="hidden max-w-[100px] truncate whitespace-nowrap text-sm font-medium text-[var(--text)] sm:block">
+                    {userName}
+                  </span>
+                </button>
+
+                {isDropdownOpen && (
+                  <div className="hud-card absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl py-2">
+                    <Link
+                      href="/friends"
+                      onClick={() => setIsDropdownOpen(false)}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--surface-soft)]"
+                    >
+                      <UserPlus size={17} className="text-[var(--primary)]" />
+                      <span>Bạn bè</span>
+                    </Link>
+                    <div className="mx-3 my-1 h-px bg-[var(--border)]" />
+                    <button
+                      onClick={handleLogout}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
+                    >
+                      <LogOut size={17} />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                <Link
+                  href="/register"
+                  className="hidden whitespace-nowrap text-sm font-medium text-[var(--text)] transition hover:opacity-80 sm:block"
+                >
+                  Đăng ký
+                </Link>
+                <Link
+                  href="/login"
+                  className="whitespace-nowrap rounded-full [background:var(--button-primary)] px-4 py-2 text-sm font-semibold text-[var(--button-primary-text)] transition hover:opacity-90"
+                >
+                  Đăng nhập
+                </Link>
+              </div>
+            )}
+          </div>
+        </nav>
+      </header>
+
+      {/* Bottom Icon Navbar (< 1280px) */}
+      <nav
+        aria-label="Điều hướng dưới cùng"
+        className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-[0_8px_30px_var(--shadow)] backdrop-blur-xl xl:hidden"
+      >
+        <div className="flex items-center justify-around">
+          {NAV_ITEMS.map(({ href, label, icon: Icon, hasBadge }) => {
+            const isActive = pathname === href;
             return (
               <Link
-                key={item.href}
-                href={item.href}
+                key={href}
+                href={href}
+                aria-label={label}
+                title={label}
                 onClick={() => {
-                  if (item.hasDot || item.clearsNotif) setHasNewNotif(false);
+                  if (href === "/groups" || href === "/notifications") {
+                    setHasNewNotif(false);
+                  }
                 }}
-                className={`relative rounded-full px-4 py-1.5 text-sm transition whitespace-nowrap ${
-                  active
-                    ? "bg-[var(--primary-soft)] font-semibold text-[var(--primary)] shadow-[inset_0_0_0_1px_var(--border-strong)]"
-                    : "font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)]"
+                className={`relative flex h-11 w-11 items-center justify-center rounded-full transition ${
+                  isActive
+                    ? "[background:var(--button-primary)] text-[var(--button-primary-text)] shadow-[0_0_16px_var(--primary-soft)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--primary)]"
                 }`}
               >
-                {item.label}
-                {item.hasDot && hasNewNotif && (
-                  <span className="absolute right-1.5 top-1 flex h-2.5 w-2.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75"></span>
-                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--danger)]"></span>
+                <Icon size={20} />
+                {hasBadge && hasNewNotif && (
+                  <span className="absolute right-2 top-2 flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--danger)]" />
                   </span>
                 )}
               </Link>
             );
           })}
         </div>
-
-        {/* Control Area */}
-        <div className="flex shrink-0 items-center gap-3">
-          <ThemeToggle />
-
-          {isLoggedIn ? (
-            <div className="relative flex items-center" ref={dropdownRef}>
-              <button
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] p-1 pr-3 transition hover:border-[var(--border-strong)] focus:outline-none"
-              >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] text-sm font-bold text-[var(--avatar-text)]">
-                  {avatarLetter}
-                </div>
-                <span className="hidden text-sm font-medium text-[var(--text)] sm:block whitespace-nowrap max-w-[100px] truncate">
-                  {userName}
-                </span>
-              </button>
-
-              {isDropdownOpen && (
-                <div className="hud-card absolute right-0 top-full mt-3 w-60 rounded-2xl py-2 z-50">
-                  <div className="xl:hidden">
-                    {NAV_LINKS.map((item) => {
-                      const active = isActive(item.href);
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          onClick={() => {
-                            if (item.hasDot || item.clearsNotif)
-                              setHasNewNotif(false);
-                            setIsDropdownOpen(false);
-                          }}
-                          className={`relative flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition hover:bg-[var(--surface-soft)] ${
-                            active
-                              ? "font-semibold text-[var(--primary)] bg-[var(--primary-soft)]"
-                              : "font-medium text-[var(--text)]"
-                          }`}
-                        >
-                          <span>
-                            {item.icon} {item.label}
-                          </span>
-                          {item.hasDot && hasNewNotif && (
-                            <span className="relative flex h-2.5 w-2.5">
-                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75"></span>
-                              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--danger)]"></span>
-                            </span>
-                          )}
-                        </Link>
-                      );
-                    })}
-                    <div className="mx-4 my-1.5 h-px bg-[var(--border)]"></div>
-                  </div>
-
-                  <Link
-                    href="/friends"
-                    onClick={() => setIsDropdownOpen(false)}
-                    className={`block w-full px-4 py-2.5 text-left text-sm transition hover:bg-[var(--surface-soft)] ${
-                      isActive("/friends")
-                        ? "font-semibold text-[var(--primary)] bg-[var(--primary-soft)]"
-                        : "font-medium text-[var(--text)]"
-                    }`}
-                  >
-                    🤝 Bạn bè
-                  </Link>
-                  <div className="mx-4 my-1.5 h-px bg-[var(--border)]"></div>
-                  <button
-                    onClick={handleLogout}
-                    className="block w-full px-4 py-2.5 text-left text-sm font-medium text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
-                  >
-                    🚪 Đăng xuất
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              <button
-                onClick={() => router.push("/register")}
-                className="hidden rounded-full border border-[var(--border)] bg-[var(--button-secondary)] px-4 py-2 text-sm font-medium text-[var(--button-secondary-text)] transition hover:border-[var(--border-strong)] sm:block whitespace-nowrap"
-              >
-                Đăng ký
-              </button>
-              <button
-                onClick={() => router.push("/login")}
-                className="rounded-full [background:var(--button-primary)] px-4 py-2 text-sm font-semibold text-[var(--button-primary-text)] shadow-[0_0_16px_var(--primary-soft)] transition hover:opacity-90 whitespace-nowrap"
-              >
-                Đăng nhập
-              </button>
-            </div>
-          )}
-        </div>
       </nav>
-    </header>
+    </>
   );
 }

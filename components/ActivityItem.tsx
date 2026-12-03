@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
+
 interface ActivityItemProps {
-  icon: string;
+  icon: ReactNode;
   name: string;
   person: string;
   date: string;
@@ -16,7 +18,7 @@ export default function ActivityItem({
   return (
     <div className="flex items-center justify-between border-b border-[var(--border)] py-4 last:border-b-0">
       <div className="flex items-center gap-4">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-xl">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-[var(--icon-color)]">
           {icon}
         </div>
         <div>
