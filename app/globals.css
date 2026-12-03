@@ -1,0 +1,173 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+
+  /* ===== Light Mode: Cyber-Pastel (Trắng - Hồng - Xanh dương - Tím) ===== */
+  --background: #f9f7ff;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-soft: rgba(244, 240, 255, 0.75);
+
+  --primary: #7b61ff;
+  --primary-hover: #6548f5;
+  --primary-soft: rgba(123, 97, 255, 0.12);
+  --primary-text: #ffffff;
+
+  --accent-pink: #f472b6;
+  --accent-blue: #60a5fa;
+  --accent-violet: #a78bfa;
+
+  --text: #1c1830;
+  --text-muted: #5a5475;
+  --text-soft: #8983a3;
+
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.14);
+
+  --danger: #f43f5e;
+  --danger-soft: rgba(244, 63, 94, 0.14);
+
+  --warning: #d97706;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+
+  --pink: #fce7f3;
+  --yellow: #fef3c7;
+
+  --border: rgba(123, 97, 255, 0.18);
+  --border-strong: rgba(123, 97, 255, 0.38);
+
+  --button-primary: linear-gradient(135deg, #7b61ff 0%, #60a5fa 100%);
+  --button-primary-hover: #6548f5;
+  --button-primary-text: #ffffff;
+
+  --button-secondary: rgba(255, 255, 255, 0.8);
+  --button-secondary-hover: rgba(244, 240, 255, 0.95);
+  --button-secondary-text: #1c1830;
+
+  --icon-background: rgba(123, 97, 255, 0.12);
+  --icon-color: #7b61ff;
+  --avatar-background: rgba(244, 114, 182, 0.18);
+  --avatar-text: #7b61ff;
+
+  --stat-default: rgba(255, 255, 255, 0.72);
+  --stat-green: rgba(224, 242, 254, 0.75);
+  --stat-yellow: rgba(243, 232, 255, 0.75);
+  --stat-pink: rgba(252, 231, 243, 0.75);
+
+  --hud-corner: #7b61ff;
+  --shadow: rgba(123, 97, 255, 0.12);
+}
+
+html.dark {
+  /* ===== Dark Mode: Obsidian Gold HUD (Đen - Vàng Gold - Trắng) ===== */
+  --background: #060609;
+  --surface: rgba(15, 15, 20, 0.76);
+  --surface-soft: rgba(24, 23, 30, 0.82);
+
+  --primary: #f5c84c;
+  --primary-hover: #ffd970;
+  --primary-soft: rgba(245, 200, 76, 0.14);
+  --primary-text: #09090c;
+
+  --accent-pink: #f5c84c;
+  --accent-blue: #ffffff;
+  --accent-violet: #d4a024;
+
+  --text: #ffffff;
+  --text-muted: #a1a1aa;
+  --text-soft: #6b6b76;
+
+  --success: #22c55e;
+  --success-soft: rgba(34, 197, 94, 0.15);
+
+  --danger: #fb7185;
+  --danger-soft: rgba(251, 113, 133, 0.15);
+
+  --warning: #f5c84c;
+  --warning-soft: rgba(245, 200, 76, 0.18);
+
+  --pink: #291820;
+  --yellow: #292211;
+
+  --border: rgba(245, 200, 76, 0.2);
+  --border-strong: rgba(245, 200, 76, 0.55);
+
+  --button-primary: #f5c84c;
+  --button-primary-hover: #ffd970;
+  --button-primary-text: #09090c;
+
+  --button-secondary: rgba(20, 20, 26, 0.85);
+  --button-secondary-hover: rgba(34, 32, 40, 0.95);
+  --button-secondary-text: #ffffff;
+
+  --icon-background: rgba(245, 200, 76, 0.12);
+  --icon-color: #f5c84c;
+  --avatar-background: rgba(245, 200, 76, 0.16);
+  --avatar-text: #f5c84c;
+
+  --stat-default: rgba(15, 15, 20, 0.78);
+  --stat-green: rgba(14, 26, 20, 0.8);
+  --stat-yellow: rgba(32, 26, 12, 0.8);
+  --stat-pink: rgba(32, 14, 20, 0.8);
+
+  --hud-corner: #f5c84c;
+  --shadow: rgba(0, 0, 0, 0.75);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--background);
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+  }
+}
+
+/* Thẻ kính mờ gọn gàng (đã bỏ góc ngắm HUD) */
+.hud-card {
+  position: relative;
+  background: var(--surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 30px var(--shadow);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.hud-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 24px var(--primary-soft), 0 10px 32px var(--shadow);
+}
+
+/* Animation quay chậm cho vòng quỹ đạo nền */
+@keyframes slow-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.animate-orbit {
+  animation: slow-spin 90s linear infinite;
+}
