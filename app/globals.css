@@ -7,6 +7,7 @@
 
   /* ===== Light Mode: Cyber-Pastel (Trắng - Hồng - Xanh dương - Tím) ===== */
   --background: #f9f7ff;
+  --input-background: #ffffff;
   --surface: rgba(255, 255, 255, 0.72);
   --surface-soft: rgba(244, 240, 255, 0.75);
 
@@ -38,8 +39,8 @@
   --border: rgba(123, 97, 255, 0.18);
   --border-strong: rgba(123, 97, 255, 0.38);
 
-  --button-primary: linear-gradient(135deg, #7b61ff 0%, #60a5fa 100%);
-  --button-primary-hover: #6548f5;
+  --button-primary: linear-gradient(135deg, #5f45db 0%, #3155bd 100%);
+  --button-primary-hover: #4f38c4;
   --button-primary-text: #ffffff;
 
   --button-secondary: rgba(255, 255, 255, 0.8);
@@ -63,6 +64,7 @@
 html.dark {
   /* ===== Dark Mode: Obsidian Gold HUD (Đen - Vàng Gold - Trắng) ===== */
   --background: #060609;
+  --input-background: #0f0f14;
   --surface: rgba(15, 15, 20, 0.76);
   --surface-soft: rgba(24, 23, 30, 0.82);
 

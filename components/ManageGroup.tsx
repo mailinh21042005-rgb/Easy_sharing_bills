@@ -10,14 +10,20 @@ interface ManageGroupProps {
 
 export default function ManageGroup({ onGroupCreated }: ManageGroupProps) {
   const [groupName, setGroupName] = useState("");
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const userStr = localStorage.getItem("user");
     if (userStr) {
       try {
-        setCurrentUserId(JSON.parse(userStr).id);
+        const storedUser: { id?: unknown } = JSON.parse(userStr);
+        const userId = storedUser.id;
+        setCurrentUserId(
+          typeof userId === "string" || typeof userId === "number"
+            ? String(userId)
+            : null,
+        );
       } catch {
         setCurrentUserId(null);
       }

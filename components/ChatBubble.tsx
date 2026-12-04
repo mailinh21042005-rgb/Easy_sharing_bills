@@ -3,7 +3,7 @@
 export interface ChatMessageItem {
   id?: number;
   group_id?: number;
-  user_id: number;
+  user_id: string;
   sender?: string;
   text: string;
   created_at?: string;

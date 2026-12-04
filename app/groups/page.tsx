@@ -14,14 +14,20 @@ export default function MyGroupsPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<GroupItem | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
     const userStr = localStorage.getItem("user");
     if (userStr) {
       try {
-        setCurrentUserId(JSON.parse(userStr).id);
+        const storedUser: { id?: unknown } = JSON.parse(userStr);
+        const userId = storedUser.id;
+        setCurrentUserId(
+          typeof userId === "string" || typeof userId === "number"
+            ? String(userId)
+            : null,
+        );
       } catch {
         setCurrentUserId(null);
       }
