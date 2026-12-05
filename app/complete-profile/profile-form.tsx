@@ -9,6 +9,7 @@ import {
 const initialState: CompleteProfileState = { error: null };
 
 interface CompleteProfileFormProps {
+  submitLabel?: string;
   initialValues: {
     hodem: string;
     tenlot: string;
@@ -19,6 +20,7 @@ interface CompleteProfileFormProps {
 }
 
 export default function CompleteProfileForm({
+  submitLabel = "Hoàn tất hồ sơ",
   initialValues,
 }: CompleteProfileFormProps) {
   const [state, formAction, isPending] = useActionState(
@@ -98,7 +100,7 @@ export default function CompleteProfileForm({
         disabled={isPending}
         className="rounded-full [background:var(--button-primary)] py-3.5 text-sm font-semibold text-[var(--button-primary-text)] transition enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {isPending ? "Đang lưu..." : "Hoàn tất hồ sơ"}
+        {isPending ? "Đang lưu..." : submitLabel}
       </button>
     </form>
   );

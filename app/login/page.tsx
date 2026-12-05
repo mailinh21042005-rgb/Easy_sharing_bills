@@ -44,7 +44,7 @@ function LoginForm() {
     try {
       const result = await authClient.signIn.social({
         provider: "github",
-        callbackURL: "/complete-profile",
+        callbackURL: "/profile",
       });
 
       if (result.error) {
