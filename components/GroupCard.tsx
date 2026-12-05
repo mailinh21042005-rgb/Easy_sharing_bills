@@ -1,13 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
+import UserAvatar from "./UserAvatar";
+
+interface GroupMemberAvatar {
+  name: string;
+  avatar?: string | null;
+}
 
 interface GroupCardProps {
   icon: ReactNode;
   name: string;
   transactions: number;
   amount: string;
-  members: string[];
+  members: GroupMemberAvatar[];
 }
 
 export default function GroupCard({
@@ -33,13 +39,13 @@ export default function GroupCard({
 
       <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-4">
         <div className="flex -space-x-2">
-          {members.slice(0, 4).map((letter, idx) => (
-            <div
+          {members.slice(0, 4).map((member, idx) => (
+            <UserAvatar
               key={idx}
-              className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--background)] bg-[var(--avatar-background)] text-xs font-semibold text-[var(--avatar-text)]"
-            >
-              {letter}
-            </div>
+              src={member.avatar}
+              name={member.name}
+              className="h-8 w-8 border-2 border-[var(--background)] text-xs"
+            />
           ))}
           {members.length > 4 && (
             <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--background)] bg-[var(--surface-soft)] text-xs font-semibold text-[var(--text-muted)]">

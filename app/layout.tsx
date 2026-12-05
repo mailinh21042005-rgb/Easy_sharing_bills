@@ -3,6 +3,7 @@ import { Montserrat } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Background from "@/components/Background";
+import SakugaToggleLoader from "@/components/SakugaToggleLoader";
 
 const montserrat = Montserrat({
   subsets: ["latin", "vietnamese"],
@@ -24,6 +25,7 @@ export default function RootLayout({
       <body
         className={`${montserrat.className} relative min-h-screen bg-[var(--background)] text-[var(--text)]`}
       >
+        <SakugaToggleLoader />
         <Background />
         <div className="relative z-10 pb-24 xl:pb-0">
           <Navbar />

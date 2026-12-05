@@ -42,6 +42,7 @@ model User {
   role_id                Int           @default(2)
   role                   Role          @relation(fields: [role_id], references: [id])
   avatar                 String?
+  coverImage             String?
   diaChi                 String?       @db.VarChar(255)
   isDiaChiPublic         Boolean       @default(false)
   soTaiKhoan             String?       @db.VarChar(50)

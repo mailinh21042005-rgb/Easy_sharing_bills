@@ -2,14 +2,18 @@
 
 import { useState, useEffect, useRef } from "react";
 import { getSocket } from "@/lib/socket";
+import { authClient } from "@/lib/auth-client";
 import ChatBubble, { ChatMessageItem } from "./ChatBubble";
+import UserAvatar from "./UserAvatar";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 export interface GroupItem {
   id: number;
   name: string;
-  members?: string[];
+  members?: Array<
+    string | { name?: string; avatar?: string | null }
+  >;
   transaction_count?: number;
   total_amount?: number;
   hasUnread?: boolean;
@@ -23,13 +27,13 @@ interface MemberItem {
   id: string;
   name: string;
   role: string;
-  avatar: string;
+  avatar?: string | null;
 }
 
 interface FriendItem {
   id: string;
   name: string;
-  avatar: string;
+  avatar?: string | null;
 }
 
 interface StoredUser {
@@ -48,6 +52,7 @@ export default function GroupDetail({
   onClose,
   onGroupUpdated,
 }: GroupDetailProps) {
+  const { data: session } = authClient.useSession();
   const [viewMode, setViewMode] = useState<"chat" | "settings">("chat");
   const [message, setMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<ChatMessageItem[]>([]);
@@ -162,7 +167,10 @@ export default function GroupDetail({
       user_id: storedUser.id,
       message: message.trim(),
       sender_name: storedUser.ten,
-      avatar: storedUser.ten.charAt(0).toUpperCase(),
+      avatar:
+        session?.user.avatar ??
+        session?.user.image ??
+        storedUser.ten.charAt(0).toUpperCase(),
     });
     setMessage("");
   };
@@ -322,11 +330,18 @@ export default function GroupDetail({
                   friends.map((friend) => (
                     <div
                       key={friend.id}
-                      className="flex items-center justify-between"
+                      className="flex items-center justify-between gap-3"
                     >
-                      <span className="text-sm text-[var(--text)]">
-                        {friend.name}
-                      </span>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <UserAvatar
+                          src={friend.avatar}
+                          name={friend.name}
+                          className="h-8 w-8 text-xs"
+                        />
+                        <span className="truncate text-sm text-[var(--text)]">
+                          {friend.name}
+                        </span>
+                      </div>
                       <button
                         onClick={() => handleAddMember(friend)}
                         className="text-xs bg-[var(--primary-soft)] text-[var(--primary)] px-3 py-1 rounded transition hover:opacity-80"
@@ -345,9 +360,11 @@ export default function GroupDetail({
                 return (
                   <div key={m.id} className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-full bg-[var(--avatar-background)] flex items-center justify-center text-xs font-bold text-[var(--avatar-text)]">
-                        {m.avatar}
-                      </div>
+                      <UserAvatar
+                        src={m.avatar}
+                        name={m.name}
+                        className="h-8 w-8 text-xs"
+                      />
                       <span className="text-sm text-[var(--text)]">
                         {m.name} {memberIsAdmin && "(Admin)"}
                       </span>
