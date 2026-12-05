@@ -49,8 +49,8 @@
 
   --icon-background: rgba(123, 97, 255, 0.12);
   --icon-color: #7b61ff;
-  --avatar-background: rgba(244, 114, 182, 0.18);
-  --avatar-text: #7b61ff;
+  --avatar-background: #facc15;
+  --avatar-text: #1e40af;
 
   --stat-default: rgba(255, 255, 255, 0.72);
   --stat-green: rgba(224, 242, 254, 0.75);
@@ -106,9 +106,6 @@ html.dark {
 
   --icon-background: rgba(245, 200, 76, 0.12);
   --icon-color: #f5c84c;
-  --avatar-background: rgba(245, 200, 76, 0.16);
-  --avatar-text: #f5c84c;
-
   --stat-default: rgba(15, 15, 20, 0.78);
   --stat-green: rgba(14, 26, 20, 0.8);
   --stat-yellow: rgba(32, 26, 12, 0.8);

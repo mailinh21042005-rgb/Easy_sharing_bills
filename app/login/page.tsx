@@ -3,6 +3,10 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
+  validateSignInInput,
+  validateSignUpInput,
+} from "@/lib/auth-validation";
+import {
   AuthCharacterStage,
   type ActiveField,
 } from "@/src/components/AuthCharacterStage";
@@ -14,6 +18,7 @@ function LoginForm() {
   const isSignUp = searchParams.get("mode") === "signup";
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGitHubLoading, setIsGitHubLoading] = useState(false);
   const [activeField, setActiveField] = useState<ActiveField>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [emailLength, setEmailLength] = useState(0);
@@ -32,6 +37,28 @@ function LoginForm() {
     setShakeTrigger((trigger) => trigger + 1);
   };
 
+  async function handleGitHubSignIn() {
+    setError("");
+    setIsGitHubLoading(true);
+
+    try {
+      const result = await authClient.signIn.social({
+        provider: "github",
+        callbackURL: "/complete-profile",
+      });
+
+      if (result.error) {
+        showFormError(
+          result.error.message ?? "Không thể đăng nhập bằng GitHub.",
+        );
+        setIsGitHubLoading(false);
+      }
+    } catch {
+      showFormError("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
+      setIsGitHubLoading(false);
+    }
+  }
+
   async function handleSubmit(
     e: FormEvent<HTMLFormElement>,
   ) {
@@ -39,38 +66,37 @@ function LoginForm() {
     setError("");
     setIsSubmitting(true);
     const data = new FormData(e.currentTarget);
-    const email = String(data.get("email")).trim();
+    const email = data.get("email");
     const password = String(data.get("password"));
 
     try {
       if (isSignUp) {
-        const hodem = String(data.get("hodem")).trim();
-        const tenlot = String(data.get("tenlot")).trim();
-        const ten = String(data.get("ten")).trim();
-        const username = String(data.get("username")).trim();
-        const dienthoai = String(data.get("dienthoai")).replace(/\D/g, "");
-        const passwordIsValid = /^(?=.*[A-Za-z])(?=.*\d).{9,}$/.test(password);
-
-        if (
-          !hodem ||
-          hodem.length > 20 ||
-          !tenlot ||
-          tenlot.length > 20 ||
-          !ten ||
-          ten.length > 10 ||
-          !username ||
-          username.length > 50 ||
-          email.length > 50 ||
-          dienthoai.length !== 10 ||
-          !passwordIsValid
-        ) {
+        const validation = validateSignUpInput({
+          email,
+          password,
+          hodem: data.get("hodem"),
+          tenlot: data.get("tenlot"),
+          ten: data.get("ten"),
+          username: data.get("username"),
+          dienthoai: data.get("dienthoai"),
+        });
+        if (!validation.success) {
           showFormError("Vui lòng điền đầy đủ và chính xác tất cả thông tin.");
           return;
         }
 
+        const {
+          email: validEmail,
+          password: validPassword,
+          hodem,
+          tenlot,
+          ten,
+          username,
+          dienthoai,
+        } = validation.data;
         const result = await authClient.signUp.email({
-          email,
-          password,
+          email: validEmail,
+          password: validPassword,
           name: [hodem, tenlot, ten].join(" "),
           hodem,
           tenlot,
@@ -83,7 +109,13 @@ function LoginForm() {
           return;
         }
       } else {
-        const result = await authClient.signIn.email({ email, password });
+        const validation = validateSignInInput({ email, password });
+        if (!validation.success) {
+          showFormError("Vui lòng nhập email và mật khẩu hợp lệ.");
+          return;
+        }
+
+        const result = await authClient.signIn.email(validation.data);
         if (result.error) {
           showFormError(result.error.message ?? "Sai tài khoản hoặc mật khẩu.");
           return;
@@ -255,7 +287,7 @@ function LoginForm() {
         )}
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isGitHubLoading}
           className="rounded-full [background:var(--button-primary)] py-3.5 text-sm font-semibold text-[var(--button-primary-text)] transition enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isSubmitting ? "Đang xử lý..." : label}
@@ -264,6 +296,7 @@ function LoginForm() {
           {isSignUp ? "Đã có tài khoản?" : "Chưa có tài khoản?"}{" "}
           <button
             type="button"
+            disabled={isSubmitting || isGitHubLoading}
             onClick={() => {
               setError("");
               router.push(isSignUp ? "/login" : "/login?mode=signup");
@@ -273,6 +306,21 @@ function LoginForm() {
             {isSignUp ? "Đăng nhập" : "Tạo tài khoản"}
           </button>
         </p>
+        <button
+          type="button"
+          onClick={handleGitHubSignIn}
+          disabled={isSubmitting || isGitHubLoading}
+          aria-busy={isGitHubLoading}
+          className="flex items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] py-3.5 text-sm font-semibold text-[var(--text)] transition enabled:hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isGitHubLoading && (
+            <span
+              aria-hidden="true"
+              className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+            />
+          )}
+          {isGitHubLoading ? "Đang kết nối GitHub..." : "Đăng nhập với GitHub"}
+        </button>
       </form>
       </div>
     </main>
