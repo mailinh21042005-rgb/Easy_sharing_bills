@@ -122,6 +122,33 @@ export default function ScanBillPage() {
     if (cameraInputRef.current) cameraInputRef.current.value = "";
   };
 
+  const handleAddItem = (newItem: Omit<BillItem, "id">) => {
+    const createdItem: BillItem = {
+      ...newItem,
+      id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setParsedData((prev) => ({
+      items: [...prev.items, createdItem],
+      grandTotal: prev.grandTotal + createdItem.totalPrice,
+    }));
+  };
+
+  const handleDeleteItem = (itemId: string) => {
+    setParsedData((prev) => {
+      const target = prev.items.find((it) => it.id === itemId);
+      const removedAmount = target ? Number(target.totalPrice) || 0 : 0;
+      return {
+        items: prev.items.filter((it) => it.id !== itemId),
+        grandTotal: Math.max(0, prev.grandTotal - removedAmount),
+      };
+    });
+    setAssignments((prev) => {
+      const updated = { ...prev };
+      delete updated[itemId];
+      return updated;
+    });
+  };
+
   const handleAddParticipant = (name: string) => {
     setParticipants((prev) => [
       ...prev,
@@ -319,6 +346,8 @@ export default function ScanBillPage() {
               onRemoveParticipant={handleRemoveParticipant}
               onToggleCheck={toggleCheck}
               onToggleAllRow={toggleAllRow}
+              onAddItem={handleAddItem}
+              onDeleteItem={handleDeleteItem}
             />
           )}
         </div>
