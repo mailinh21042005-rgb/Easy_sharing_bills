@@ -4,7 +4,7 @@ CREATE TABLE "Bills" (
     "title" VARCHAR(150),
     "items_sum" INTEGER NOT NULL DEFAULT 0,
     "grand_total" INTEGER NOT NULL,
-    "created_by" INTEGER NOT NULL,
+    "created_by" TEXT NOT NULL,
     "group_id" INTEGER,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -28,7 +28,7 @@ CREATE TABLE "BillItems" (
 CREATE TABLE "BillParticipants" (
     "id" SERIAL NOT NULL,
     "bill_id" INTEGER NOT NULL,
-    "user_id" INTEGER,
+    "user_id" TEXT,
     "name" VARCHAR(100) NOT NULL,
     "total_owed" INTEGER NOT NULL DEFAULT 0,
     "is_paid" BOOLEAN NOT NULL DEFAULT false,
@@ -41,6 +41,7 @@ CREATE TABLE "BillItemShares" (
     "id" SERIAL NOT NULL,
     "bill_item_id" INTEGER NOT NULL,
     "participant_id" INTEGER NOT NULL,
+    "portion" DOUBLE PRECISION NOT NULL DEFAULT 1,
     "share_amount" INTEGER NOT NULL,
 
     CONSTRAINT "BillItemShares_pkey" PRIMARY KEY ("id")

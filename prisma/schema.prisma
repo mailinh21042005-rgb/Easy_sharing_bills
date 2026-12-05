@@ -1,8 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -52,9 +50,11 @@ model User {
   isNganHangPublic       Boolean       @default(false)
   createdGroups          Group[]       @relation("GroupCreator")
   groupMemberships       GroupMember[]
-  sentFriendRequests     Friend[]      @relation("UserFriends")
-  receivedFriendRequests Friend[]      @relation("FriendOfUsers")
+  sentFriendRequests     Friend[]          @relation("UserFriends")
+  receivedFriendRequests Friend[]          @relation("FriendOfUsers")
   chatMessages           ChatMessage[]
+  createdBills           Bill[]            @relation("BillCreator")
+  billParticipations     BillParticipant[]
 
   name          String        @default("")
   emailVerified Boolean   @default(false)
@@ -76,6 +76,7 @@ model Group {
   creator  User          @relation("GroupCreator", fields: [created_by], references: [id])
   members  GroupMember[]
   messages ChatMessage[]
+  bills    Bill[]
 
   @@map("Groups")
 }
@@ -118,6 +119,74 @@ model ChatMessage {
   user  User  @relation(fields: [user_id], references: [id])
 
   @@map("ChatMessages")
+}
+
+// ── Các bảng lưu dữ liệu từ tính năng Scan Bill & Chia tiền ──
+
+model Bill {
+  id          Int      @id @default(autoincrement())
+  title       String?  @db.VarChar(150)
+  items_sum   Int      @default(0) // Tổng tiền các món trước giảm giá/phụ phí
+  grand_total Int      // Tổng thanh toán cuối cùng trên hóa đơn (VNĐ)
+  created_by  String
+  group_id    Int?     // Cho phép null nếu chia lẻ không thuộc nhóm cố định
+  created_at  DateTime @default(now())
+
+  creator      User              @relation("BillCreator", fields: [created_by], references: [id])
+  group        Group?            @relation(fields: [group_id], references: [id], onDelete: SetNull)
+  items        BillItem[]
+  participants BillParticipant[]
+
+  @@index([created_by])
+  @@index([group_id])
+  @@map("Bills")
+}
+
+model BillItem {
+  id             Int    @id @default(autoincrement())
+  bill_id        Int
+  name           String @db.VarChar(200)
+  quantity       Int    @default(1)
+  unit_price     Int    // Đơn giá 1 sản phẩm (VNĐ)
+  original_price Int?   // Giá gốc trước khuyến mãi (nếu có)
+  total_price    Int    // Thành tiền dòng sản phẩm (VNĐ)
+
+  bill   Bill            @relation(fields: [bill_id], references: [id], onDelete: Cascade)
+  shares BillItemShare[]
+
+  @@index([bill_id])
+  @@map("BillItems")
+}
+
+model BillParticipant {
+  id         Int     @id @default(autoincrement())
+  bill_id    Int
+  user_id    String? // Liên kết tài khoản User nếu có, hoặc null nếu nhập tên thủ công
+  name       String  @db.VarChar(100)
+  total_owed Int     @default(0) // Số tiền cuối cùng người này phải trả (đã nhân tỷ lệ giảm giá/phụ phí)
+  is_paid    Boolean @default(false)
+
+  bill   Bill            @relation(fields: [bill_id], references: [id], onDelete: Cascade)
+  user   User?           @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  shares BillItemShare[]
+
+  @@index([bill_id])
+  @@index([user_id])
+  @@map("BillParticipants")
+}
+
+model BillItemShare {
+  id             Int   @id @default(autoincrement())
+  bill_item_id   Int
+  participant_id Int
+  portion        Float @default(1) // Số khẩu phần người này sử dụng
+  share_amount   Int   // Phần tiền người này chịu cho món hàng này (VNĐ)
+
+  billItem    BillItem        @relation(fields: [bill_item_id], references: [id], onDelete: Cascade)
+  participant BillParticipant @relation(fields: [participant_id], references: [id], onDelete: Cascade)
+
+  @@unique([bill_item_id, participant_id])
+  @@map("BillItemShares")
 }
 
 model Session {
