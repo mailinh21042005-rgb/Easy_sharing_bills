@@ -1,28 +1,366 @@
 "use client";
 
-import { Receipt } from "pulsoicon-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import RequireAuth from "@/components/RequireAuth";
+import BillUploadCard from "@/components/scan-bill/BillUploadCard";
+import ScanGuideCard from "@/components/scan-bill/ScanGuideCard";
+import BillSplitCard from "@/components/scan-bill/BillSplitCard";
+import {
+  BillAssignments,
+  BillItem,
+  ParsedBillData,
+  Participant,
+  calculateBillSplit,
+  compressImageFile,
+  formatVND,
+} from "@/components/scan-bill/types";
 
 export default function ScanBillPage() {
+  const [step, setStep] = useState<"idle" | "preview" | "scanning" | "result">("idle");
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [parsedData, setParsedData] = useState<ParsedBillData>({
+    items: [],
+    grandTotal: 0,
+  });
+  const [error, setError] = useState("");
+
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [assignments, setAssignments] = useState<BillAssignments>({});
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const scanIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const isScanning = step === "scanning";
+
+  useEffect(() => {
+    try {
+      const userStr = localStorage.getItem("user");
+      const user = userStr ? JSON.parse(userStr) : null;
+      const displayName = user?.ten?.trim() || user?.name?.trim();
+      if (displayName) {
+        setParticipants([
+          {
+            id: user?.id ? String(user.id) : "member-1",
+            name: displayName,
+          },
+        ]);
+      }
+    } catch {
+      // Bỏ qua nếu dữ liệu localStorage không hợp lệ
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
+
+  // Hủy request đang chạy nếu người dùng rời trang
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  const loadFile = (file?: File | null) => {
+    if (isScanning || !file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Vui lòng chọn tệp hình ảnh hợp lệ.");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError("Ảnh hóa đơn không được vượt quá 15 MB.");
+      return;
+    }
+
+    setError("");
+    setImagePreview(URL.createObjectURL(file));
+    setSelectedFile(file);
+    setParsedData({ items: [], grandTotal: 0 });
+    setAssignments({});
+    setStep("preview");
+  };
+
+  const processOCR = async () => {
+    if (!selectedFile || isScanning) return;
+
+    // Hủy yêu cầu cũ (nếu có) và đánh dấu ID cho phiên quét mới nhất
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const currentScanId = ++scanIdRef.current;
+
+    setStep("scanning");
+    setError("");
+
+    try {
+      const optimizedFile = await compressImageFile(selectedFile);
+      if (scanIdRef.current !== currentScanId) return;
+
+      const formData = new FormData();
+      formData.append("billImage", optimizedFile);
+
+      const response = await fetch("/api/scan-bill", {
+        method: "POST",
+        body: formData,
+        signal: controller.signal,
+      });
+      const result = await response.json();
+
+      // Bỏ qua nếu kết quả trả về thuộc yêu cầu cũ
+      if (scanIdRef.current !== currentScanId) return;
+
+      if (!response.ok) {
+        throw new Error(result.error || "Không thể xử lý hóa đơn. Vui lòng thử lại.");
+      }
+      if (!result.data || !Array.isArray(result.data.items)) {
+        throw new Error("Dữ liệu hóa đơn trả về không hợp lệ.");
+      }
+
+      setParsedData({
+        items: result.data.items.map(
+          (item: Omit<BillItem, "id"> & { id?: string }, index: number) => ({
+            ...item,
+            id: item.id ?? `${item.name}-${index}`,
+          })
+        ),
+        grandTotal: Number(result.data.grandTotal) || 0,
+      });
+      setAssignments({});
+      setStep("result");
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        scanIdRef.current !== currentScanId
+      ) {
+        return;
+      }
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể kết nối máy chủ. Vui lòng thử lại."
+      );
+      setStep("preview");
+    }
+  };
+
+  const reset = () => {
+    if (isScanning) return;
+    scanIdRef.current += 1;
+    abortControllerRef.current?.abort();
+    setStep("idle");
+    setImagePreview(null);
+    setSelectedFile(null);
+    setParsedData({ items: [], grandTotal: 0 });
+    setAssignments({});
+    setError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
+  };
+
+  const handleAddItem = (newItem: Omit<BillItem, "id">) => {
+    const createdItem: BillItem = {
+      ...newItem,
+      id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setParsedData((prev) => ({
+      items: [...prev.items, createdItem],
+      grandTotal: prev.grandTotal + createdItem.totalPrice,
+    }));
+  };
+
+  const handleDeleteItem = (itemId: string) => {
+    setParsedData((prev) => {
+      const target = prev.items.find((it) => it.id === itemId);
+      const removedAmount = target ? Number(target.totalPrice) || 0 : 0;
+      return {
+        items: prev.items.filter((it) => it.id !== itemId),
+        grandTotal: Math.max(0, prev.grandTotal - removedAmount),
+      };
+    });
+    setAssignments((prev) => {
+      const updated = { ...prev };
+      delete updated[itemId];
+      return updated;
+    });
+  };
+
+  const handleAddParticipant = (name: string) => {
+    setParticipants((prev) => [
+      ...prev,
+      {
+        id: `member-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name,
+      },
+    ]);
+  };
+
+  const handleRemoveParticipant = (memberId: string) => {
+    setParticipants((prev) => prev.filter((p) => p.id !== memberId));
+    setAssignments((prev) => {
+      const updated: BillAssignments = {};
+      for (const itemId of Object.keys(prev)) {
+        const rest = { ...prev[itemId] };
+        delete rest[memberId];
+        updated[itemId] = rest;
+      }
+      return updated;
+    });
+  };
+
+  const handleUpdatePortion = (itemId: string, memberId: string, portion: number) => {
+    const cleanPortion = Math.max(0, Math.round(portion * 100) / 100);
+    setAssignments((prev) => {
+      const currentRow = { ...(prev[itemId] || {}) };
+      if (cleanPortion <= 0) {
+        delete currentRow[memberId];
+      } else {
+        currentRow[memberId] = cleanPortion;
+      }
+      return {
+        ...prev,
+        [itemId]: currentRow,
+      };
+    });
+  };
+
+  const toggleCheck = (itemId: string, memberId: string) => {
+    const currentPortion = assignments[itemId]?.[memberId] || 0;
+    handleUpdatePortion(itemId, memberId, currentPortion > 0 ? 0 : 1);
+  };
+
+  const toggleAllRow = (itemId: string) => {
+    setAssignments((prev) => {
+      const currentRow = prev[itemId] || {};
+      const allActive =
+        participants.length > 0 &&
+        participants.every((p) => (currentRow[p.id] || 0) > 0);
+
+      if (allActive) {
+        return { ...prev, [itemId]: {} };
+      }
+
+      const nextRow: Record<string, number> = {};
+      participants.forEach((p) => {
+        nextRow[p.id] = 1;
+      });
+      return { ...prev, [itemId]: nextRow };
+    });
+  };
+
+  const splitResult = useMemo(
+    () =>
+      calculateBillSplit(
+        parsedData.items,
+        parsedData.grandTotal,
+        participants,
+        assignments
+      ),
+    [parsedData, participants, assignments]
+  );
+
   return (
     <RequireAuth message="Vui lòng đăng nhập để sử dụng tính năng quét bill.">
-      <main className="mx-auto max-w-3xl px-6 py-10">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-[var(--icon-color)]">
-            <Receipt size={22} />
-          </div>
+      <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10">
+        {/* Header gọn 1 dòng đồng bộ Dashboard */}
+        <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--text)]">Quét bill</h1>
-            <p className="text-sm text-[var(--text-muted)]">
-              Tải ảnh hóa đơn để tự động bóc tách và chia tiền
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--primary)]">
+              ✦ Quét &amp; Chia Bill
             </p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
+              Quét hóa đơn, chia tiền gọn lẹ
+            </h1>
           </div>
+
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            {step === "result" && parsedData.items.length > 0 ? (
+              <>
+                Tổng hóa đơn:{" "}
+                <span className="font-bold text-[var(--text)]">
+                  {formatVND(parsedData.grandTotal)}
+                </span>{" "}
+                · {parsedData.items.length} món
+              </>
+            ) : (
+              "Hỗ trợ tải ảnh từ máy tính & chụp trực tiếp trên điện thoại"
+            )}
+          </p>
         </div>
 
-        <div className="hud-card rounded-3xl p-8 text-center">
-          <p className="text-sm text-[var(--text-muted)]">
-            Tính năng quét hóa đơn tự động đang được kết nối API.
-          </p>
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 rounded-2xl border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-sm font-medium text-[var(--danger)]"
+          >
+            {error}
+          </div>
+        )}
+
+        {/* Input file ẩn cho thiết bị và camera — khóa khi đang quét */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          disabled={isScanning}
+          className="hidden"
+          onChange={(e) => {
+            loadFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          disabled={isScanning}
+          className="hidden"
+          onChange={(e) => {
+            loadFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+
+        {/* BENTO GRID 12 CỘT */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <BillUploadCard
+            step={step}
+            imagePreview={imagePreview}
+            onFileSelect={loadFile}
+            onPickFile={() => !isScanning && fileInputRef.current?.click()}
+            onCaptureCamera={() => !isScanning && cameraInputRef.current?.click()}
+            onScan={processOCR}
+            onReset={reset}
+          />
+
+          <ScanGuideCard
+            step={step}
+            onPickFile={() => !isScanning && fileInputRef.current?.click()}
+            onCaptureCamera={() => !isScanning && cameraInputRef.current?.click()}
+            onReset={reset}
+          />
+
+          {step === "result" && (
+            <BillSplitCard
+              items={parsedData.items}
+              grandTotal={parsedData.grandTotal}
+              participants={participants}
+              assignments={assignments}
+              splitResult={splitResult}
+              onAddParticipant={handleAddParticipant}
+              onRemoveParticipant={handleRemoveParticipant}
+              onToggleCheck={toggleCheck}
+              onUpdatePortion={handleUpdatePortion}
+              onToggleAllRow={toggleAllRow}
+              onAddItem={handleAddItem}
+              onDeleteItem={handleDeleteItem}
+            />
+          )}
         </div>
       </main>
     </RequireAuth>
