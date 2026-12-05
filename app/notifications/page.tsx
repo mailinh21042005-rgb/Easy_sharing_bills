@@ -3,30 +3,36 @@
 import { useEffect, useState } from "react";
 import { Bell } from "pulsoicon-react";
 import RequireAuth from "@/components/RequireAuth";
+import UserAvatar from "@/components/UserAvatar";
 
 interface FriendRequest {
-  sender_id: number;
+  sender_id: string;
   hodem?: string | null;
   tenlot?: string | null;
   ten: string;
+  avatar?: string | null;
 }
 
 export default function NotificationsPage() {
   const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [processingId, setProcessingId] = useState<number | null>(null);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
     const loadNotifications = async () => {
       const userStr = localStorage.getItem("user");
-      let userId: number | null = null;
+      let userId: string | null = null;
 
       if (userStr) {
         try {
-          userId = JSON.parse(userStr)?.id ?? null;
+          const storedUser: { id?: unknown } = JSON.parse(userStr);
+          const storedId = storedUser.id;
+          if (typeof storedId === "string" || typeof storedId === "number") {
+            userId = String(storedId);
+          }
         } catch {
           userId = null;
         }
@@ -42,9 +48,18 @@ export default function NotificationsPage() {
       try {
         const res = await fetch(`/api/notifications/${userId}`);
         if (res.ok) {
-          const data = await res.json();
+          const data: Array<
+            Omit<FriendRequest, "sender_id"> & { sender_id: string | number }
+          > = await res.json();
           if (isMounted) {
-            setRequests(Array.isArray(data) ? data : []);
+            setRequests(
+              Array.isArray(data)
+                ? data.map((request) => ({
+                    ...request,
+                    sender_id: String(request.sender_id),
+                  }))
+                : [],
+            );
           }
         }
       } catch (err) {
@@ -61,7 +76,7 @@ export default function NotificationsPage() {
   }, []);
 
   const handleRespond = async (
-    senderId: number,
+    senderId: string,
     action: "accepted" | "rejected"
   ) => {
     if (!currentUserId) return;
@@ -131,9 +146,11 @@ export default function NotificationsPage() {
                   className="hud-card flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] font-bold text-[var(--avatar-text)]">
-                      {req.ten.charAt(0).toUpperCase()}
-                    </div>
+                    <UserAvatar
+                      src={req.avatar}
+                      name={fullName}
+                      className="h-12 w-12"
+                    />
                     <p className="text-sm text-[var(--text)]">
                       <span className="font-semibold">{fullName}</span> đã gửi
                       cho bạn một lời mời kết bạn.

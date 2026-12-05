@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import UserAvatar from "@/components/UserAvatar";
 
 interface DebtItem {
   id: number;
   name: string;
+  avatar?: string | null;
   group: string;
   amount: number;
   type: "owed" | "owe";
@@ -275,9 +277,11 @@ export default function HomePage() {
                     className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 transition hover:border-[var(--border-strong)]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] text-sm font-bold text-[var(--avatar-text)]">
-                        {item.name.charAt(0).toUpperCase()}
-                      </div>
+                      <UserAvatar
+                        src={item.avatar}
+                        name={item.name}
+                        className="h-10 w-10 text-sm"
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-[var(--text)]">
                           {item.name}

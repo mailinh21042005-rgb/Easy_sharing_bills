@@ -2,34 +2,42 @@
 
 import { useState, useEffect, useRef } from "react";
 import { getSocket } from "@/lib/socket";
+import { authClient } from "@/lib/auth-client";
 import ChatBubble, { ChatMessageItem } from "./ChatBubble";
+import UserAvatar from "./UserAvatar";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 export interface GroupItem {
   id: number;
   name: string;
-  members?: string[];
+  members?: Array<
+    string | { name?: string; avatar?: string | null }
+  >;
   transaction_count?: number;
   total_amount?: number;
   hasUnread?: boolean;
 }
 
+type ApiChatMessageItem = Omit<ChatMessageItem, "user_id"> & {
+  user_id: string | number;
+};
+
 interface MemberItem {
-  id: number;
+  id: string;
   name: string;
   role: string;
-  avatar: string;
+  avatar?: string | null;
 }
 
 interface FriendItem {
-  id: number;
+  id: string;
   name: string;
-  avatar: string;
+  avatar?: string | null;
 }
 
 interface StoredUser {
-  id: number;
+  id: string;
   ten: string;
 }
 
@@ -44,6 +52,7 @@ export default function GroupDetail({
   onClose,
   onGroupUpdated,
 }: GroupDetailProps) {
+  const { data: session } = authClient.useSession();
   const [viewMode, setViewMode] = useState<"chat" | "settings">("chat");
   const [message, setMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<ChatMessageItem[]>([]);
@@ -59,7 +68,16 @@ export default function GroupDetail({
     const userStr = localStorage.getItem("user");
     if (userStr) {
       try {
-        setStoredUser(JSON.parse(userStr));
+        const parsedUser: { id?: unknown; ten?: unknown } = JSON.parse(userStr);
+        const userId = parsedUser.id;
+        if (typeof userId === "string" || typeof userId === "number") {
+          setStoredUser({
+            id: String(userId),
+            ten: typeof parsedUser.ten === "string" ? parsedUser.ten : "",
+          });
+        } else {
+          setStoredUser(null);
+        }
       } catch {
         setStoredUser(null);
       }
@@ -80,14 +98,21 @@ export default function GroupDetail({
 
     fetch(`${API_BASE}/api/groups/${group.id}/messages`)
       .then((res) => res.json())
-      .then((data) => {
-        setChatHistory(Array.isArray(data) ? data : []);
+      .then((data: ApiChatMessageItem[]) => {
+        setChatHistory(
+          Array.isArray(data)
+            ? data.map((msg) => ({ ...msg, user_id: String(msg.user_id) }))
+            : [],
+        );
       })
       .catch((err) => console.error(err));
 
     const handleNewMessage = (newMsg: ChatMessageItem) => {
       if (newMsg.group_id === group.id) {
-        setChatHistory((prev) => [...prev, newMsg]);
+        setChatHistory((prev) => [
+          ...prev,
+          { ...newMsg, user_id: String(newMsg.user_id) },
+        ]);
       }
     };
 
@@ -103,16 +128,26 @@ export default function GroupDetail({
       if (!currentUserId || viewMode !== "settings") return;
       try {
         const friendsRes = await fetch(`${API_BASE}/api/friends/${currentUserId}`);
-        if (friendsRes.ok) setFriends(await friendsRes.json());
+        if (friendsRes.ok) {
+          const friendData: Array<Omit<FriendItem, "id"> & { id: string | number }> =
+            await friendsRes.json();
+          setFriends(friendData.map((friend) => ({
+            ...friend,
+            id: String(friend.id),
+          })));
+        }
 
         const membersRes = await fetch(
           `${API_BASE}/api/groups/${group.id}/members`
         );
         if (membersRes.ok) {
-          const membersData: MemberItem[] = await membersRes.json();
-          const formatted = membersData.map((m) =>
-            m.id === currentUserId ? { ...m, name: "Bạn" } : m
-          );
+          const membersData: Array<Omit<MemberItem, "id"> & { id: string | number }> =
+            await membersRes.json();
+          const formatted: MemberItem[] = membersData.map((member) => ({
+            ...member,
+            id: String(member.id),
+            name: String(member.id) === currentUserId ? "Bạn" : member.name,
+          }));
           setMembers(formatted);
         }
       } catch (error) {
@@ -132,7 +167,10 @@ export default function GroupDetail({
       user_id: storedUser.id,
       message: message.trim(),
       sender_name: storedUser.ten,
-      avatar: storedUser.ten.charAt(0).toUpperCase(),
+      avatar:
+        session?.user.avatar ??
+        session?.user.image ??
+        storedUser.ten.charAt(0).toUpperCase(),
     });
     setMessage("");
   };
@@ -155,7 +193,7 @@ export default function GroupDetail({
     }
   };
 
-  const handleRemoveMember = async (memberId: number, memberName: string) => {
+  const handleRemoveMember = async (memberId: string, memberName: string) => {
     if (!confirm(`Bạn có chắc muốn xóa ${memberName} khỏi nhóm?`)) return;
     try {
       const response = await fetch(`${API_BASE}/api/groups/remove-member`, {
@@ -292,11 +330,18 @@ export default function GroupDetail({
                   friends.map((friend) => (
                     <div
                       key={friend.id}
-                      className="flex items-center justify-between"
+                      className="flex items-center justify-between gap-3"
                     >
-                      <span className="text-sm text-[var(--text)]">
-                        {friend.name}
-                      </span>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <UserAvatar
+                          src={friend.avatar}
+                          name={friend.name}
+                          className="h-8 w-8 text-xs"
+                        />
+                        <span className="truncate text-sm text-[var(--text)]">
+                          {friend.name}
+                        </span>
+                      </div>
                       <button
                         onClick={() => handleAddMember(friend)}
                         className="text-xs bg-[var(--primary-soft)] text-[var(--primary)] px-3 py-1 rounded transition hover:opacity-80"
@@ -315,9 +360,11 @@ export default function GroupDetail({
                 return (
                   <div key={m.id} className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-full bg-[var(--avatar-background)] flex items-center justify-center text-xs font-bold text-[var(--avatar-text)]">
-                        {m.avatar}
-                      </div>
+                      <UserAvatar
+                        src={m.avatar}
+                        name={m.name}
+                        className="h-8 w-8 text-xs"
+                      />
                       <span className="text-sm text-[var(--text)]">
                         {m.name} {memberIsAdmin && "(Admin)"}
                       </span>
