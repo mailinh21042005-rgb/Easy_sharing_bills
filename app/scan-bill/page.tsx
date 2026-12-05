@@ -39,8 +39,14 @@ export default function ScanBillPage() {
     try {
       const userStr = localStorage.getItem("user");
       const user = userStr ? JSON.parse(userStr) : null;
-      if (user?.ten) {
-        setParticipants([{ id: "member-1", name: String(user.ten) }]);
+      const displayName = user?.ten?.trim() || user?.name?.trim();
+      if (displayName) {
+        setParticipants([
+          {
+            id: user?.id ? String(user.id) : "member-1",
+            name: displayName,
+          },
+        ]);
       }
     } catch {
       // Bỏ qua nếu dữ liệu localStorage không hợp lệ

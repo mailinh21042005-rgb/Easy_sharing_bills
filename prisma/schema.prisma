@@ -128,7 +128,7 @@ model Bill {
   title       String?  @db.VarChar(150)
   items_sum   Int      @default(0) // Tổng tiền các món trước giảm giá/phụ phí
   grand_total Int      // Tổng thanh toán cuối cùng trên hóa đơn (VNĐ)
-  created_by  Int
+  created_by  String
   group_id    Int?     // Cho phép null nếu chia lẻ không thuộc nhóm cố định
   created_at  DateTime @default(now())
 
@@ -161,7 +161,7 @@ model BillItem {
 model BillParticipant {
   id         Int     @id @default(autoincrement())
   bill_id    Int
-  user_id    Int?    // Liên kết tài khoản User nếu có, hoặc null nếu nhập tên thủ công
+  user_id    String? // Liên kết tài khoản User nếu có, hoặc null nếu nhập tên thủ công
   name       String  @db.VarChar(100)
   total_owed Int     @default(0) // Số tiền cuối cùng người này phải trả (đã nhân tỷ lệ giảm giá/phụ phí)
   is_paid    Boolean @default(false)
@@ -176,10 +176,11 @@ model BillParticipant {
 }
 
 model BillItemShare {
-  id             Int @id @default(autoincrement())
+  id             Int   @id @default(autoincrement())
   bill_item_id   Int
   participant_id Int
-  share_amount   Int // Phần tiền người này chịu cho món hàng này (VNĐ)
+  portion        Float @default(1) // Số khẩu phần người này sử dụng
+  share_amount   Int   // Phần tiền người này chịu cho món hàng này (VNĐ)
 
   billItem    BillItem        @relation(fields: [bill_item_id], references: [id], onDelete: Cascade)
   participant BillParticipant @relation(fields: [participant_id], references: [id], onDelete: Cascade)
@@ -187,6 +188,7 @@ model BillItemShare {
   @@unique([bill_item_id, participant_id])
   @@map("BillItemShares")
 }
+
 model Session {
   id        String   @id
   expiresAt DateTime
