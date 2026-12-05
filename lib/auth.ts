@@ -13,23 +13,23 @@ export const auth = betterAuth({
     additionalFields: {
       hodem: {
         type: "string",
-        required: true,
+        required: false,
       },
       tenlot: {
         type: "string",
-        required: true,
+        required: false,
       },
       ten: {
         type: "string",
-        required: true,
+        required: false,
       },
       username: {
         type: "string",
-        required: true,
+        required: false,
       },
       dienthoai: {
         type: "string",
-        required: true,
+        required: false,
       },
       password_hash: {
         type: "string",
@@ -98,36 +98,68 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
+        before: async (user, context) => {
           const truncate = (value: unknown, length: number) =>
             Array.from(typeof value === "string" ? value : "")
               .slice(0, length)
               .join("");
-          const hodem = truncate(user.hodem, 20).trim();
-          const tenlot = truncate(user.tenlot, 20).trim();
-          const ten = truncate(user.ten, 10).trim();
-          const dienthoai = truncate(user.dienthoai, 10).replace(/\D/g, "");
-          if (!hodem || !tenlot || !ten || dienthoai.length !== 10) {
+          const isOAuthCallback = context?.path.startsWith("/callback/") ?? false;
+          const oauthNameParts =
+            isOAuthCallback && typeof user.name === "string"
+              ? user.name.trim().split(/\s+/).filter(Boolean)
+              : [];
+          const hodem = isOAuthCallback
+            ? truncate(
+                oauthNameParts.slice(0, -1).join(" ") || "Chưa cập nhật",
+                20,
+              ).trim()
+            : truncate(user.hodem, 20).trim();
+          const tenlot = isOAuthCallback
+            ? ""
+            : truncate(user.tenlot, 20).trim();
+          const ten = isOAuthCallback
+            ? truncate(oauthNameParts.at(-1) || "User", 10).trim()
+            : truncate(user.ten, 10).trim();
+          const dienthoai = isOAuthCallback
+            ? null
+            : truncate(user.dienthoai, 10).replace(/\D/g, "");
+          const hasValidPhone =
+            typeof dienthoai === "string" && /^\d{10}$/.test(dienthoai);
+          if (
+            !isOAuthCallback &&
+            (!hodem || !tenlot || !ten || !hasValidPhone)
+          ) {
             throw new APIError("BAD_REQUEST", {
               message: "Vui lòng nhập họ tên và số điện thoại hợp lệ.",
             });
           }
 
-          const username = truncate(user.username, 50).trim();
-          if (!username) {
-            throw new APIError("BAD_REQUEST", {
-              message: "Tên đăng nhập không được để trống.",
-            });
-          }
+          let username = truncate(user.username, 50).trim();
+          if (isOAuthCallback) {
+            let existingUser;
+            do {
+              username = `github_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+              existingUser = await prisma.user.findUnique({
+                where: { username },
+                select: { id: true },
+              });
+            } while (existingUser);
+          } else {
+            if (!username) {
+              throw new APIError("BAD_REQUEST", {
+                message: "Tên đăng nhập không được để trống.",
+              });
+            }
 
-          const existingUser = await prisma.user.findUnique({
-            where: { username },
-            select: { id: true },
-          });
-          if (existingUser) {
-            throw new APIError("BAD_REQUEST", {
-              message: "Tên đăng nhập đã được sử dụng.",
+            const existingUser = await prisma.user.findUnique({
+              where: { username },
+              select: { id: true },
             });
+            if (existingUser) {
+              throw new APIError("BAD_REQUEST", {
+                message: "Tên đăng nhập đã được sử dụng.",
+              });
+            }
           }
 
           const userRole = await prisma.role.upsert({
@@ -161,5 +193,17 @@ export const auth = betterAuth({
     },
   },
   emailAndPassword: { enabled: true },
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["github"],
+    },
+  },
+  socialProviders: {
+    github: {
+      clientId: process.env.GITHUB_CLIENT_ID as string,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
+    },
+  },
   plugins: [nextCookies()],
 });
