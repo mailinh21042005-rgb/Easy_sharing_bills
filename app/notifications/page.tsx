@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { Bell } from "pulsoicon-react";
 import RequireAuth from "@/components/RequireAuth";
+import UserAvatar from "@/components/UserAvatar";
 
 interface FriendRequest {
   sender_id: string;
   hodem?: string | null;
   tenlot?: string | null;
   ten: string;
+  avatar?: string | null;
 }
 
 export default function NotificationsPage() {
@@ -144,9 +146,11 @@ export default function NotificationsPage() {
                   className="hud-card flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] font-bold text-[var(--avatar-text)]">
-                      {req.ten.charAt(0).toUpperCase()}
-                    </div>
+                    <UserAvatar
+                      src={req.avatar}
+                      name={fullName}
+                      className="h-12 w-12"
+                    />
                     <p className="text-sm text-[var(--text)]">
                       <span className="font-semibold">{fullName}</span> đã gửi
                       cho bạn một lời mời kết bạn.

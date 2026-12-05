@@ -1,5 +1,7 @@
 "use client";
 
+import UserAvatar from "./UserAvatar";
+
 export interface ChatMessageItem {
   id?: number;
   group_id?: number;
@@ -28,9 +30,11 @@ export default function ChatBubble({ message, isMe }: ChatBubbleProps) {
   return (
     <div className={`flex w-full ${isMe ? "justify-end" : "justify-start"}`}>
       {!isMe && (
-        <div className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] text-xs font-bold text-[var(--avatar-text)] mt-auto mb-5 shadow-sm">
-          {avatar || (sender ? sender.charAt(0).toUpperCase() : "U")}
-        </div>
+        <UserAvatar
+          src={avatar}
+          name={sender}
+          className="mr-2 mt-auto mb-5 h-8 w-8 text-xs shadow-sm"
+        />
       )}
 
       <div

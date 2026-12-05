@@ -186,8 +186,15 @@ export default function MyGroupsPage() {
                 amount={`₫${group.total_amount || 0}`}
                 members={
                   group.members
-                    ? group.members.map((m) => m.charAt(0).toUpperCase())
-                    : ["?"]
+                    ? group.members.map((member) =>
+                        typeof member === "string"
+                          ? { name: member }
+                          : {
+                              name: member.name ?? "?",
+                              avatar: member.avatar,
+                            },
+                      )
+                    : [{ name: "?" }]
                 }
               />
             </div>
