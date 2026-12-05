@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import UserAvatar from "@/components/UserAvatar";
 import AvatarImageControl from "./avatar-image-control";
 import CoverImageControl from "./cover-image-control";
+import DeleteAccountControl from "./delete-account-control";
 import ProfileForm from "./profile-form";
 
 export default async function ProfilePage() {
@@ -90,6 +91,7 @@ export default async function ProfilePage() {
           }}
         />
       </div>
+      <DeleteAccountControl />
     </main>
   );
 }
