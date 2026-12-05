@@ -14,11 +14,7 @@ import {
   Users,
 } from "pulsoicon-react";
 import ThemeToggle from "./ThemeToggle";
-
-interface StoredUser {
-  id: number;
-  ten?: string;
-}
+import { authClient } from "@/lib/auth-client";
 
 const NAV_ITEMS = [
   { href: "/", label: "Trang chủ", icon: Home },
@@ -29,23 +25,13 @@ const NAV_ITEMS = [
 ];
 
 export default function Navbar() {
-  const [user, setUser] = useState<StoredUser | null>(null);
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
   const [hasNewNotif, setHasNewNotif] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
-
-  useEffect(() => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        setUser(JSON.parse(userStr));
-      } catch {
-        setUser(null);
-      }
-    }
-  }, []);
 
   useEffect(() => {
     const handleClearNotif = () => setHasNewNotif(false);
@@ -67,16 +53,25 @@ export default function Navbar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const userName = user?.ten || "";
-  const isLoggedIn = Boolean(user);
+  const userName = session?.user.ten || "";
+  const isLoggedIn = Boolean(session?.user);
   const avatarLetter = userName ? userName.charAt(0).toUpperCase() : "U";
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setUser(null);
-    setIsDropdownOpen(false);
-    router.push("/login");
+  const handleLogout = async () => {
+    setLogoutError("");
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        setLogoutError(error.message || "Không thể đăng xuất.");
+        return;
+      }
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      setIsDropdownOpen(false);
+      router.push("/login");
+    } catch {
+      setLogoutError("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
+    }
   };
 
   return (
@@ -132,7 +127,9 @@ export default function Navbar() {
           <div className="flex shrink-0 items-center gap-3">
             <ThemeToggle />
 
-            {isLoggedIn ? (
+            {isSessionPending ? (
+              <div aria-hidden="true" className="h-10 w-24" />
+            ) : isLoggedIn ? (
               <div className="relative flex items-center gap-3" ref={dropdownRef}>
                 <button
                   onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -157,6 +154,11 @@ export default function Navbar() {
                       <span>Bạn bè</span>
                     </Link>
                     <div className="mx-3 my-1 h-px bg-[var(--border)]" />
+                    {logoutError && (
+                      <p role="alert" className="px-4 py-2 text-xs text-[var(--danger)]">
+                        {logoutError}
+                      </p>
+                    )}
                     <button
                       onClick={handleLogout}
                       className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
@@ -170,8 +172,8 @@ export default function Navbar() {
             ) : (
               <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                 <Link
-                  href="/register"
-                  className="hidden whitespace-nowrap text-sm font-medium text-[var(--text)] transition hover:opacity-80 sm:block"
+                  href="/login?mode=signup"
+                  className="whitespace-nowrap text-sm font-medium text-[var(--text)] transition hover:opacity-80"
                 >
                   Đăng ký
                 </Link>

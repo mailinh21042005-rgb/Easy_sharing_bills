@@ -9,7 +9,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql" // không có url ở đây (v7)
+  provider = "postgresql"
+  // không có url ở đây (v7)
 }
 
 enum GroupRole {
@@ -32,28 +33,36 @@ model Role {
 }
 
 model User {
-  id                 Int     @id @default(autoincrement())
-  hodem              String  @db.VarChar(20)
-  tenlot             String? @db.VarChar(20)
-  ten                String  @db.VarChar(10)
-  username           String  @unique @db.VarChar(50)
-  email              String  @unique @db.VarChar(50)
-  dienthoai          String? @db.Char(10)
-  password_hash      String
-  role_id            Int     @default(2)
-  role               Role    @relation(fields: [role_id], references: [id])
-  avatar             String?
-  diaChi             String? @db.VarChar(255)
-  isDiaChiPublic     Boolean @default(false)
-  soTaiKhoan         String? @db.VarChar(50)
-  isSoTaiKhoanPublic Boolean @default(false)
-  nganHang           String? @db.VarChar(100)
-  isNganHangPublic   Boolean @default(false)
+  id                     String        @id @default(cuid())
+  hodem                  String        @db.VarChar(20)
+  tenlot                 String?       @db.VarChar(20)
+  ten                    String        @db.VarChar(10)
+  username               String        @unique @db.VarChar(50)
+  email                  String        @unique @db.VarChar(50)
+  dienthoai              String?       @db.Char(10)
+  password_hash          String
+  role_id                Int           @default(2)
+  role                   Role          @relation(fields: [role_id], references: [id])
+  avatar                 String?
+  diaChi                 String?       @db.VarChar(255)
+  isDiaChiPublic         Boolean       @default(false)
+  soTaiKhoan             String?       @db.VarChar(50)
+  isSoTaiKhoanPublic     Boolean       @default(false)
+  nganHang               String?       @db.VarChar(100)
+  isNganHangPublic       Boolean       @default(false)
   createdGroups          Group[]       @relation("GroupCreator")
   groupMemberships       GroupMember[]
   sentFriendRequests     Friend[]      @relation("UserFriends")
   receivedFriendRequests Friend[]      @relation("FriendOfUsers")
   chatMessages           ChatMessage[]
+
+  name          String        @default("")
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+  sessions      Session[]
+  accounts      Account[]
 
   @@map("Users")
 }
@@ -61,7 +70,7 @@ model User {
 model Group {
   id         Int      @id @default(autoincrement())
   name       String   @db.VarChar(100)
-  created_by Int
+  created_by String
   created_at DateTime @default(now())
 
   creator  User          @relation("GroupCreator", fields: [created_by], references: [id])
@@ -73,7 +82,7 @@ model Group {
 
 model GroupMember {
   group_id     Int
-  user_id      Int
+  user_id      String
   role         GroupRole @default(MEMBER)
   joined_at    DateTime  @default(now())
   last_read_at DateTime?
@@ -86,8 +95,8 @@ model GroupMember {
 }
 
 model Friend {
-  user_id    Int
-  friend_id  Int
+  user_id    String
+  friend_id  String
   status     FriendStatus @default(PENDING)
   created_at DateTime     @default(now())
 
@@ -101,7 +110,7 @@ model Friend {
 model ChatMessage {
   id         Int      @id @default(autoincrement())
   group_id   Int
-  user_id    Int
+  user_id    String
   message    String
   created_at DateTime @default(now())
 
@@ -109,4 +118,52 @@ model ChatMessage {
   user  User  @relation(fields: [user_id], references: [id])
 
   @@map("ChatMessages")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }

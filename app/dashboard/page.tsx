@@ -1,8 +1,19 @@
+import { redirect } from 'next/navigation';
+import { requireUser } from '@/lib/dal';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
+  const user = await requireUser();
+  const currentUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { role: { select: { role_name: true } } },
+  });
+
+  if (!currentUser) redirect('/login');
+  if (currentUser.role.role_name !== 'Admin') redirect('/');
+
   const [tongUser, tongNhom, tongTinNhan, banBeTheoTrangThai, danhSachNhom] =
     await Promise.all([
       prisma.user.count(),

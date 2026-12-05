@@ -5,7 +5,7 @@ import { Bell } from "pulsoicon-react";
 import RequireAuth from "@/components/RequireAuth";
 
 interface FriendRequest {
-  sender_id: number;
+  sender_id: string;
   hodem?: string | null;
   tenlot?: string | null;
   ten: string;
@@ -13,20 +13,24 @@ interface FriendRequest {
 
 export default function NotificationsPage() {
   const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [processingId, setProcessingId] = useState<number | null>(null);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
     const loadNotifications = async () => {
       const userStr = localStorage.getItem("user");
-      let userId: number | null = null;
+      let userId: string | null = null;
 
       if (userStr) {
         try {
-          userId = JSON.parse(userStr)?.id ?? null;
+          const storedUser: { id?: unknown } = JSON.parse(userStr);
+          const storedId = storedUser.id;
+          if (typeof storedId === "string" || typeof storedId === "number") {
+            userId = String(storedId);
+          }
         } catch {
           userId = null;
         }
@@ -42,9 +46,18 @@ export default function NotificationsPage() {
       try {
         const res = await fetch(`/api/notifications/${userId}`);
         if (res.ok) {
-          const data = await res.json();
+          const data: Array<
+            Omit<FriendRequest, "sender_id"> & { sender_id: string | number }
+          > = await res.json();
           if (isMounted) {
-            setRequests(Array.isArray(data) ? data : []);
+            setRequests(
+              Array.isArray(data)
+                ? data.map((request) => ({
+                    ...request,
+                    sender_id: String(request.sender_id),
+                  }))
+                : [],
+            );
           }
         }
       } catch (err) {
@@ -61,7 +74,7 @@ export default function NotificationsPage() {
   }, []);
 
   const handleRespond = async (
-    senderId: number,
+    senderId: string,
     action: "accepted" | "rejected"
   ) => {
     if (!currentUserId) return;
