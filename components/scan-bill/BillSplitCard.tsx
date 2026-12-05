@@ -2,6 +2,17 @@
 
 import { useState } from "react";
 import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Lightbulb,
+  Plus,
+  Search,
+  Users,
+  Wallet,
+  X,
+} from "pulsoicon-react";
+import {
   BillItem,
   Participant,
   SplitCalculationResult,
@@ -58,8 +69,10 @@ export default function BillSplitCard({
   if (items.length === 0) {
     return (
       <section className="hud-card rounded-3xl p-8 text-center lg:col-span-12">
-        <span className="text-3xl">🔍</span>
-        <h2 className="mt-2 text-base font-bold text-[var(--text)]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-[var(--icon-color)]">
+          <Search size={24} />
+        </div>
+        <h2 className="mt-3 text-base font-bold text-[var(--text)]">
           Không nhận diện được món hàng nào
         </h2>
         <p className="mt-1 text-xs text-[var(--text-muted)]">
@@ -74,8 +87,9 @@ export default function BillSplitCard({
       {/* Header khối chia tiền */}
       <div className="mb-6 flex flex-col justify-between gap-3 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-center">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
-            💸 Bảng Chia Tiền Hóa Đơn
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+            <Wallet size={15} />
+            <span>Bảng Chia Tiền Hóa Đơn</span>
           </span>
           <h2 className="mt-1 text-xl font-bold text-[var(--text)]">
             Chọn món từng người sử dụng ({items.length} món)
@@ -111,9 +125,10 @@ export default function BillSplitCard({
               />
               <button
                 type="submit"
-                className="rounded-2xl [background:var(--button-primary)] px-5 py-2.5 text-sm font-bold text-[var(--button-primary-text)] transition hover:opacity-95"
+                className="inline-flex items-center gap-1.5 rounded-2xl [background:var(--button-primary)] px-5 py-2.5 text-sm font-bold text-[var(--button-primary-text)] transition hover:opacity-95"
               >
-                + Thêm
+                <Plus size={16} />
+                <span>Thêm</span>
               </button>
             </form>
 
@@ -122,16 +137,16 @@ export default function BillSplitCard({
                 {participants.map((person) => (
                   <span
                     key={person.id}
-                    className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--primary-soft)] px-3.5 py-1 text-xs font-semibold text-[var(--primary)]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--primary-soft)] px-3.5 py-1 text-xs font-semibold text-[var(--primary)]"
                   >
-                    {person.name}
+                    <span>{person.name}</span>
                     <button
                       type="button"
                       onClick={() => onRemoveParticipant(person.id)}
-                      className="text-[var(--text-muted)] transition hover:text-[var(--danger)]"
+                      className="inline-flex items-center text-[var(--text-muted)] transition hover:text-[var(--danger)]"
                       title="Xóa người này"
                     >
-                      ✕
+                      <X size={13} />
                     </button>
                   </span>
                 ))}
@@ -147,9 +162,12 @@ export default function BillSplitCard({
                   2. Tick chọn món theo từng người
                 </span>
                 {splitResult.unassignedCount > 0 && (
-                  <span className="rounded-full bg-[var(--warning-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--warning)]">
-                    ⚠️ Còn {splitResult.unassignedCount} món chưa chia (
-                    {formatVND(splitResult.unassignedAmount)})
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warning-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--warning)]">
+                    <AlertTriangle size={13} />
+                    <span>
+                      Còn {splitResult.unassignedCount} món chưa chia (
+                      {formatVND(splitResult.unassignedAmount)})
+                    </span>
                   </span>
                 )}
               </div>
@@ -242,8 +260,10 @@ export default function BillSplitCard({
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] py-10 text-center">
-              <span className="text-2xl">👥</span>
-              <p className="mt-2 text-sm font-semibold text-[var(--text)]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-[var(--icon-color)]">
+                <Users size={22} />
+              </div>
+              <p className="mt-2.5 text-sm font-semibold text-[var(--text)]">
                 Chưa có người tham gia
               </p>
               <p className="text-xs text-[var(--text-muted)]">
@@ -264,17 +284,21 @@ export default function BillSplitCard({
                 <button
                   type="button"
                   onClick={handleCopyResult}
-                  className="rounded-full [background:var(--button-primary)] px-3.5 py-1.5 text-xs font-bold text-[var(--button-primary-text)] transition hover:opacity-95"
+                  className="inline-flex items-center gap-1.5 rounded-full [background:var(--button-primary)] px-3.5 py-1.5 text-xs font-bold text-[var(--button-primary-text)] transition hover:opacity-95"
                 >
-                  {copied ? "✅ Đã copy" : "📋 Copy kết quả"}
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{copied ? "Đã copy" : "Copy kết quả"}</span>
                 </button>
               )}
             </div>
 
             {splitResult.hasDiscountOrFee && (
-              <div className="mb-4 rounded-xl border border-[var(--border)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs text-[var(--warning)]">
-                💡 Bill có giảm giá/phụ phí ({formatVND(splitResult.itemsSum)} →{" "}
-                {formatVND(grandTotal)}), tiền từng người đã tự động điều chỉnh theo tỷ lệ.
+              <div className="mb-4 flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs text-[var(--warning)]">
+                <Lightbulb size={15} className="mt-0.5 shrink-0" />
+                <span>
+                  Bill có giảm giá/phụ phí ({formatVND(splitResult.itemsSum)} →{" "}
+                  {formatVND(grandTotal)}), tiền từng người đã tự động điều chỉnh theo tỷ lệ.
+                </span>
               </div>
             )}
 

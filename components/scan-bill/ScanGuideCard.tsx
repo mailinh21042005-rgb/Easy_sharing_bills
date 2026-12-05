@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  Camera,
+  Check,
+  Image as ImageIcon,
+  Lightbulb,
+  RefreshCw,
+} from "pulsoicon-react";
+
 interface ScanGuideCardProps {
   step: "idle" | "preview" | "scanning" | "result";
   onPickFile: () => void;
@@ -35,7 +43,9 @@ export default function ScanGuideCard({
             onClick={onPickFile}
             className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 text-left transition hover:border-[var(--border-strong)]"
           >
-            <span className="text-xl">🖼️</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--icon-background)] text-[var(--icon-color)]">
+              <ImageIcon size={20} />
+            </div>
             <div className="mt-3">
               <p className="text-sm font-semibold text-[var(--text)]">Thư viện ảnh</p>
               <p className="text-[11px] text-[var(--text-muted)]">Laptop &amp; điện thoại</p>
@@ -48,7 +58,9 @@ export default function ScanGuideCard({
               onClick={onReset}
               className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 text-left transition hover:border-[var(--border-strong)]"
             >
-              <span className="text-xl">🔄</span>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--icon-background)] text-[var(--icon-color)]">
+                <RefreshCw size={20} />
+              </div>
               <div className="mt-3">
                 <p className="text-sm font-semibold text-[var(--text)]">Quét bill mới</p>
                 <p className="text-[11px] text-[var(--text-muted)]">Tạo phiên chia mới</p>
@@ -60,7 +72,9 @@ export default function ScanGuideCard({
               onClick={onCaptureCamera}
               className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 text-left transition hover:border-[var(--border-strong)]"
             >
-              <span className="text-xl">📸</span>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--icon-background)] text-[var(--icon-color)]">
+                <Camera size={20} />
+              </div>
               <div className="mt-3">
                 <p className="text-sm font-semibold text-[var(--text)]">Mở camera</p>
                 <p className="text-[11px] text-[var(--text-muted)]">Chụp bill trực tiếp</p>
@@ -72,13 +86,14 @@ export default function ScanGuideCard({
 
       {/* Mẹo chụp gọn bên dưới */}
       <div className="mt-6 border-t border-[var(--border)] pt-4">
-        <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          💡 Mẹo quét chính xác
+        <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          <Lightbulb size={15} className="text-[var(--primary)]" />
+          <span>Mẹo quét chính xác</span>
         </p>
         <ul className="space-y-2 text-xs text-[var(--text-muted)]">
           {TIPS.map((tip, idx) => (
             <li key={idx} className="flex items-start gap-2">
-              <span className="font-bold text-[var(--primary)]">✓</span>
+              <Check size={14} className="mt-0.5 shrink-0 text-[var(--primary)]" />
               <span>{tip}</span>
             </li>
           ))}

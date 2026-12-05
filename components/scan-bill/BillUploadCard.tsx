@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Camera, Receipt, ScanLine, Upload, X } from "pulsoicon-react";
 
 interface BillUploadCardProps {
   step: "idle" | "preview" | "scanning" | "result";
@@ -48,9 +49,10 @@ export default function BillUploadCard({
           <button
             type="button"
             onClick={onReset}
-            className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--primary)]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--primary)]"
           >
-            ✕ Đổi ảnh
+            <X size={14} />
+            <span>Đổi ảnh</span>
           </button>
         )}
       </div>
@@ -70,8 +72,8 @@ export default function BillUploadCard({
               : "border-[var(--border)] bg-[var(--surface-soft)] hover:border-[var(--border-strong)]"
           }`}
         >
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-3xl">
-            🧾
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-[var(--icon-color)]">
+            <Receipt size={28} />
           </div>
           <div>
             <p className="text-base font-bold text-[var(--text)]">
@@ -89,9 +91,10 @@ export default function BillUploadCard({
                 e.preventDefault();
                 onPickFile();
               }}
-              className="rounded-full [background:var(--button-primary)] px-5 py-2.5 text-xs font-bold text-[var(--button-primary-text)] shadow-[0_0_20px_var(--primary-soft)] transition hover:opacity-95"
+              className="inline-flex items-center gap-2 rounded-full [background:var(--button-primary)] px-5 py-2.5 text-xs font-bold text-[var(--button-primary-text)] shadow-[0_0_20px_var(--primary-soft)] transition hover:opacity-95"
             >
-              📁 Chọn ảnh từ thiết bị
+              <Upload size={15} />
+              <span>Chọn ảnh từ thiết bị</span>
             </button>
             <button
               type="button"
@@ -99,9 +102,10 @@ export default function BillUploadCard({
                 e.preventDefault();
                 onCaptureCamera();
               }}
-              className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]"
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]"
             >
-              📷 Chụp ảnh bill
+              <Camera size={15} />
+              <span>Chụp ảnh bill</span>
             </button>
           </div>
         </label>
@@ -124,9 +128,10 @@ export default function BillUploadCard({
               <button
                 type="button"
                 onClick={onScan}
-                className="flex-1 rounded-2xl [background:var(--button-primary)] px-5 py-3.5 text-sm font-bold text-[var(--button-primary-text)] shadow-[0_0_20px_var(--primary-soft)] transition hover:opacity-95"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl [background:var(--button-primary)] px-5 py-3.5 text-sm font-bold text-[var(--button-primary-text)] shadow-[0_0_20px_var(--primary-soft)] transition hover:opacity-95"
               >
-                🔍 Bắt đầu quét &amp; chia tiền
+                <ScanLine size={18} />
+                <span>Bắt đầu quét &amp; chia tiền</span>
               </button>
               <button
                 type="button"
