@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Lightbulb,
+  Minus,
   Plus,
   Search,
   Users,
@@ -13,6 +14,7 @@ import {
   X,
 } from "pulsoicon-react";
 import {
+  BillAssignments,
   BillItem,
   Participant,
   SplitCalculationResult,
@@ -23,11 +25,12 @@ interface BillSplitCardProps {
   items: BillItem[];
   grandTotal: number;
   participants: Participant[];
-  assignments: Record<string, string[]>;
+  assignments: BillAssignments;
   splitResult: SplitCalculationResult;
   onAddParticipant: (name: string) => void;
   onRemoveParticipant: (memberId: string) => void;
   onToggleCheck: (itemId: string, memberId: string) => void;
+  onUpdatePortion: (itemId: string, memberId: string, portion: number) => void;
   onToggleAllRow: (itemId: string) => void;
   onAddItem: (item: Omit<BillItem, "id">) => void;
   onDeleteItem: (itemId: string) => void;
@@ -42,6 +45,7 @@ export default function BillSplitCard({
   onAddParticipant,
   onRemoveParticipant,
   onToggleCheck,
+  onUpdatePortion,
   onToggleAllRow,
   onAddItem,
   onDeleteItem,
@@ -108,7 +112,7 @@ export default function BillSplitCard({
             <span>Bảng Chia Tiền Hóa Đơn</span>
           </span>
           <h2 className="mt-1 text-xl font-bold text-[var(--text)]">
-            Chọn món từng người sử dụng ({items.length} món)
+            Chọn món &amp; khẩu phần từng người ({items.length} món)
           </h2>
         </div>
 
@@ -133,7 +137,7 @@ export default function BillSplitCard({
         </div>
       </div>
 
-      {/* Form thêm món mới (mở khi bấm "+ Thêm món" hoặc khi chưa có món nào) */}
+      {/* Form thêm món mới */}
       {(showAddItemForm || items.length === 0) && (
         <form
           onSubmit={handleSubmitItem}
@@ -205,9 +209,9 @@ export default function BillSplitCard({
           </p>
         </div>
       ) : (
-        /* Bố cục 2 cột: Trái chọn món (7 cột) — Phải kết quả từng người (5 cột) */
+        /* Bố cục 2 cột: Trái chọn món & khẩu phần (7 cột) — Phải kết quả từng người (5 cột) */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* CỘT TRÁI: Nhập tên + Bảng checkbox */}
+          {/* CỘT TRÁI: Nhập tên + Bảng checkbox & khẩu phần */}
           <div className="flex flex-col gap-5 lg:col-span-7">
             {/* 1. Thêm người tham gia */}
             <div>
@@ -253,12 +257,12 @@ export default function BillSplitCard({
               )}
             </div>
 
-            {/* 2. Ma trận chọn món */}
+            {/* 2. Ma trận chọn món & điều chỉnh số phần */}
             {participants.length > 0 ? (
               <div>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    2. Tick chọn món theo từng người
+                    2. Tick chọn &amp; chỉnh số phần từng người
                   </span>
                   {splitResult.unassignedCount > 0 && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warning-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--warning)]">
@@ -281,7 +285,7 @@ export default function BillSplitCard({
                         {participants.map((person) => (
                           <th
                             key={person.id}
-                            className="min-w-[84px] px-3 py-3 text-center text-xs font-bold text-[var(--text)]"
+                            className="min-w-[104px] px-2.5 py-3 text-center text-xs font-bold text-[var(--text)]"
                           >
                             {person.name}
                           </th>
@@ -290,9 +294,16 @@ export default function BillSplitCard({
                     </thead>
                     <tbody>
                       {items.map((item, idx) => {
-                        const checkedList = assignments[item.id] || [];
+                        const itemPortions = assignments[item.id] || {};
+                        const activeCount = participants.filter(
+                          (p) => (itemPortions[p.id] || 0) > 0
+                        ).length;
+                        const totalAssignedPortions = participants.reduce(
+                          (sum, p) => sum + (itemPortions[p.id] || 0),
+                          0
+                        );
                         const isAllChecked =
-                          checkedList.length === participants.length &&
+                          activeCount === participants.length &&
                           participants.length > 0;
 
                         return (
@@ -342,22 +353,94 @@ export default function BillSplitCard({
                                   {isAllChecked ? "Bỏ chọn hết" : "Chia đều nhóm"}
                                 </button>
                               </div>
+
+                              {/* Trạng thái tổng khẩu phần đã chia cho món có số lượng > 1 */}
+                              {item.quantity > 1 && totalAssignedPortions > 0 && (
+                                <div className="mt-1.5">
+                                  <span
+                                    className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                      totalAssignedPortions === item.quantity
+                                        ? "bg-[var(--success-soft)] text-[var(--success)]"
+                                        : "bg-[var(--warning-soft)] text-[var(--warning)]"
+                                    }`}
+                                  >
+                                    Đã chia {totalAssignedPortions}/{item.quantity} phần
+                                  </span>
+                                </div>
+                              )}
                             </td>
 
                             {participants.map((person) => {
-                              const isChecked = checkedList.includes(person.id);
+                              const portion = itemPortions[person.id] || 0;
+                              const isChecked = portion > 0;
+
                               return (
                                 <td
                                   key={person.id}
-                                  onClick={() => onToggleCheck(item.id, person.id)}
-                                  className="cursor-pointer px-3 py-3 text-center transition hover:bg-[var(--primary-soft)]"
+                                  className="px-2.5 py-3 text-center align-middle transition hover:bg-[var(--primary-soft)]/50"
                                 >
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    onChange={() => {}}
-                                    className="h-5 w-5 cursor-pointer accent-[var(--primary)]"
-                                  />
+                                  <div className="flex flex-col items-center justify-center gap-1.5">
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() =>
+                                        onToggleCheck(item.id, person.id)
+                                      }
+                                      aria-label={`Chọn ${item.name} cho ${person.name}`}
+                                      className="h-5 w-5 cursor-pointer accent-[var(--primary)]"
+                                    />
+
+                                    {isChecked && (
+                                      <div className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5 shadow-2xs">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            onUpdatePortion(
+                                              item.id,
+                                              person.id,
+                                              portion > 1 ? portion - 1 : 0
+                                            )
+                                          }
+                                          title="Giảm 1 phần"
+                                          className="flex h-5 w-5 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--danger)]"
+                                        >
+                                          <Minus size={11} />
+                                        </button>
+
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          step="0.5"
+                                          value={portion}
+                                          onChange={(e) => {
+                                            const val = parseFloat(e.target.value);
+                                            onUpdatePortion(
+                                              item.id,
+                                              person.id,
+                                              Number.isNaN(val) ? 0 : val
+                                            );
+                                          }}
+                                          aria-label={`Số phần ${item.name} của ${person.name}`}
+                                          className="w-8 bg-transparent text-center text-[11px] font-bold text-[var(--primary)] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                        />
+
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            onUpdatePortion(
+                                              item.id,
+                                              person.id,
+                                              portion + 1
+                                            )
+                                          }
+                                          title="Thêm 1 phần"
+                                          className="flex h-5 w-5 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--surface-soft)] hover:text-[var(--primary)]"
+                                        >
+                                          <Plus size={11} />
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
                                 </td>
                               );
                             })}
@@ -434,11 +517,16 @@ export default function BillSplitCard({
                           <p className="truncate text-xs text-[var(--text-muted)]">
                             {person.details.length > 0
                               ? person.details
-                                  .map((d) =>
-                                    d.sharedWith > 1
+                                  .map((d) => {
+                                    if (d.sharedWith <= 1) return d.name;
+                                    const isEqualShare =
+                                      Math.abs(
+                                        d.portion * d.sharedWith - d.totalPortions
+                                      ) < 1e-6;
+                                    return isEqualShare
                                       ? `${d.name} (1/${d.sharedWith})`
-                                      : d.name
-                                  )
+                                      : `${d.name} (${d.portion}/${d.totalPortions} phần)`;
+                                  })
                                   .join(", ")
                               : "Chưa chọn món nào"}
                           </p>

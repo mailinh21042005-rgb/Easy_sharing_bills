@@ -17,10 +17,15 @@ export interface Participant {
   name: string;
 }
 
+/** Lưu số khẩu phần của từng người cho mỗi món: { [itemId]: { [memberId]: portion } } */
+export type BillAssignments = Record<string, Record<string, number>>;
+
 export interface SplitDetail {
   name: string;
   amount: number;
   sharedWith: number;
+  portion: number;
+  totalPortions: number;
 }
 
 export interface PersonSummary extends Participant {

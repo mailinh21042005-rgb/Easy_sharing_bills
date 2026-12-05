@@ -6,6 +6,7 @@ import BillUploadCard from "@/components/scan-bill/BillUploadCard";
 import ScanGuideCard from "@/components/scan-bill/ScanGuideCard";
 import BillSplitCard from "@/components/scan-bill/BillSplitCard";
 import {
+  BillAssignments,
   BillItem,
   ParsedBillData,
   Participant,
@@ -25,7 +26,7 @@ export default function ScanBillPage() {
   const [error, setError] = useState("");
 
   const [participants, setParticipants] = useState<Participant[]>([]);
-  const [assignments, setAssignments] = useState<Record<string, string[]>>({});
+  const [assignments, setAssignments] = useState<BillAssignments>({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -162,36 +163,53 @@ export default function ScanBillPage() {
   const handleRemoveParticipant = (memberId: string) => {
     setParticipants((prev) => prev.filter((p) => p.id !== memberId));
     setAssignments((prev) => {
-      const updated: Record<string, string[]> = {};
+      const updated: BillAssignments = {};
       for (const itemId of Object.keys(prev)) {
-        updated[itemId] = prev[itemId].filter((id) => id !== memberId);
+        const rest = { ...prev[itemId] };
+        delete rest[memberId];
+        updated[itemId] = rest;
       }
       return updated;
     });
   };
 
-  const toggleCheck = (itemId: string, memberId: string) => {
+  const handleUpdatePortion = (itemId: string, memberId: string, portion: number) => {
+    const cleanPortion = Math.max(0, Math.round(portion * 100) / 100);
     setAssignments((prev) => {
-      const current = prev[itemId] || [];
-      const exists = current.includes(memberId);
+      const currentRow = { ...(prev[itemId] || {}) };
+      if (cleanPortion <= 0) {
+        delete currentRow[memberId];
+      } else {
+        currentRow[memberId] = cleanPortion;
+      }
       return {
         ...prev,
-        [itemId]: exists
-          ? current.filter((id) => id !== memberId)
-          : [...current, memberId],
+        [itemId]: currentRow,
       };
     });
   };
 
+  const toggleCheck = (itemId: string, memberId: string) => {
+    const currentPortion = assignments[itemId]?.[memberId] || 0;
+    handleUpdatePortion(itemId, memberId, currentPortion > 0 ? 0 : 1);
+  };
+
   const toggleAllRow = (itemId: string) => {
-    const allIds = participants.map((p) => p.id);
     setAssignments((prev) => {
-      const current = prev[itemId] || [];
-      const isFull = current.length === allIds.length && allIds.length > 0;
-      return {
-        ...prev,
-        [itemId]: isFull ? [] : allIds,
-      };
+      const currentRow = prev[itemId] || {};
+      const allActive =
+        participants.length > 0 &&
+        participants.every((p) => (currentRow[p.id] || 0) > 0);
+
+      if (allActive) {
+        return { ...prev, [itemId]: {} };
+      }
+
+      const nextRow: Record<string, number> = {};
+      participants.forEach((p) => {
+        nextRow[p.id] = 1;
+      });
+      return { ...prev, [itemId]: nextRow };
     });
   };
 
@@ -219,21 +237,35 @@ export default function ScanBillPage() {
 
     parsedData.items.forEach((item) => {
       const price = Number(item.totalPrice) || 0;
-      const checkedIds = (assignments[item.id] || []).filter((id) => personMap[id]);
+      const itemPortions = assignments[item.id] || {};
 
-      if (checkedIds.length === 0) {
+      const activeEntries = participants
+        .map((p) => ({
+          id: p.id,
+          portion: Number(itemPortions[p.id]) || 0,
+        }))
+        .filter((entry) => entry.portion > 0);
+
+      if (activeEntries.length === 0) {
         unassignedCount += 1;
         unassignedAmount += price;
         return;
       }
 
-      const sharePerPerson = price / checkedIds.length;
-      checkedIds.forEach((pid) => {
-        personMap[pid].rawTotal += sharePerPerson;
+      const totalPortions = activeEntries.reduce(
+        (sum, entry) => sum + entry.portion,
+        0
+      );
+
+      activeEntries.forEach(({ id: pid, portion }) => {
+        const shareAmount = price * (portion / totalPortions);
+        personMap[pid].rawTotal += shareAmount;
         personMap[pid].details.push({
           name: item.name,
-          amount: Math.round(sharePerPerson * adjustmentRatio),
-          sharedWith: checkedIds.length,
+          amount: Math.round(shareAmount * adjustmentRatio),
+          sharedWith: activeEntries.length,
+          portion,
+          totalPortions: Math.round(totalPortions * 100) / 100,
         });
       });
     });
@@ -345,6 +377,7 @@ export default function ScanBillPage() {
               onAddParticipant={handleAddParticipant}
               onRemoveParticipant={handleRemoveParticipant}
               onToggleCheck={toggleCheck}
+              onUpdatePortion={handleUpdatePortion}
               onToggleAllRow={toggleAllRow}
               onAddItem={handleAddItem}
               onDeleteItem={handleDeleteItem}
