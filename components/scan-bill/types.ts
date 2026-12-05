@@ -110,3 +110,82 @@ export async function compressImageFile(file: File): Promise<File> {
     img.src = objectUrl;
   });
 }
+
+export function calculateBillSplit(
+  items: BillItem[],
+  grandTotal: number,
+  participants: Participant[],
+  assignments: BillAssignments
+): SplitCalculationResult {
+  const itemsSum = items.reduce(
+    (sum, it) => sum + (Number(it.totalPrice) || 0),
+    0
+  );
+  const hasDiscountOrFee =
+    grandTotal > 0 && itemsSum > 0 && grandTotal !== itemsSum;
+  const adjustmentRatio = hasDiscountOrFee ? grandTotal / itemsSum : 1;
+
+  const personMap: Record<string, PersonSummary> = {};
+  participants.forEach((p) => {
+    personMap[p.id] = {
+      ...p,
+      rawTotal: 0,
+      finalTotal: 0,
+      details: [],
+    };
+  });
+
+  let unassignedCount = 0;
+  let unassignedAmount = 0;
+
+  items.forEach((item) => {
+    const price = Number(item.totalPrice) || 0;
+    const itemPortions = assignments[item.id] || {};
+
+    const activeEntries = participants
+      .map((p) => ({
+        id: p.id,
+        portion: Number(itemPortions[p.id]) || 0,
+      }))
+      .filter((entry) => entry.portion > 0);
+
+    if (activeEntries.length === 0) {
+      unassignedCount += 1;
+      unassignedAmount += price;
+      return;
+    }
+
+    const totalPortions = activeEntries.reduce(
+      (sum, entry) => sum + entry.portion,
+      0
+    );
+
+    activeEntries.forEach(({ id: pid, portion }) => {
+      const shareAmount = price * (portion / totalPortions);
+      personMap[pid].rawTotal += shareAmount;
+      personMap[pid].details.push({
+        name: item.name,
+        amount: Math.round(shareAmount * adjustmentRatio),
+        sharedWith: activeEntries.length,
+        portion,
+        totalPortions: Math.round(totalPortions * 100) / 100,
+      });
+    });
+  });
+
+  const summaryList = participants.map((p) => {
+    const entry = personMap[p.id];
+    return {
+      ...entry,
+      finalTotal: Math.round(entry.rawTotal * adjustmentRatio),
+    };
+  });
+
+  return {
+    summaryList,
+    unassignedCount,
+    unassignedAmount,
+    hasDiscountOrFee,
+    itemsSum,
+  };
+}

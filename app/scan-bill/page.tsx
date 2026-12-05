@@ -10,7 +10,7 @@ import {
   BillItem,
   ParsedBillData,
   Participant,
-  PersonSummary,
+  calculateBillSplit,
   compressImageFile,
   formatVND,
 } from "@/components/scan-bill/types";
@@ -213,79 +213,16 @@ export default function ScanBillPage() {
     });
   };
 
-  const splitResult = useMemo(() => {
-    const itemsSum = parsedData.items.reduce(
-      (sum, it) => sum + (Number(it.totalPrice) || 0),
-      0
-    );
-    const hasDiscountOrFee =
-      parsedData.grandTotal > 0 && itemsSum > 0 && parsedData.grandTotal !== itemsSum;
-    const adjustmentRatio = hasDiscountOrFee ? parsedData.grandTotal / itemsSum : 1;
-
-    const personMap: Record<string, PersonSummary> = {};
-    participants.forEach((p) => {
-      personMap[p.id] = {
-        ...p,
-        rawTotal: 0,
-        finalTotal: 0,
-        details: [],
-      };
-    });
-
-    let unassignedCount = 0;
-    let unassignedAmount = 0;
-
-    parsedData.items.forEach((item) => {
-      const price = Number(item.totalPrice) || 0;
-      const itemPortions = assignments[item.id] || {};
-
-      const activeEntries = participants
-        .map((p) => ({
-          id: p.id,
-          portion: Number(itemPortions[p.id]) || 0,
-        }))
-        .filter((entry) => entry.portion > 0);
-
-      if (activeEntries.length === 0) {
-        unassignedCount += 1;
-        unassignedAmount += price;
-        return;
-      }
-
-      const totalPortions = activeEntries.reduce(
-        (sum, entry) => sum + entry.portion,
-        0
-      );
-
-      activeEntries.forEach(({ id: pid, portion }) => {
-        const shareAmount = price * (portion / totalPortions);
-        personMap[pid].rawTotal += shareAmount;
-        personMap[pid].details.push({
-          name: item.name,
-          amount: Math.round(shareAmount * adjustmentRatio),
-          sharedWith: activeEntries.length,
-          portion,
-          totalPortions: Math.round(totalPortions * 100) / 100,
-        });
-      });
-    });
-
-    const summaryList = participants.map((p) => {
-      const entry = personMap[p.id];
-      return {
-        ...entry,
-        finalTotal: Math.round(entry.rawTotal * adjustmentRatio),
-      };
-    });
-
-    return {
-      summaryList,
-      unassignedCount,
-      unassignedAmount,
-      hasDiscountOrFee,
-      itemsSum,
-    };
-  }, [parsedData, participants, assignments]);
+  const splitResult = useMemo(
+    () =>
+      calculateBillSplit(
+        parsedData.items,
+        parsedData.grandTotal,
+        participants,
+        assignments
+      ),
+    [parsedData, participants, assignments]
+  );
 
   return (
     <RequireAuth message="Vui lòng đăng nhập để sử dụng tính năng quét bill.">
@@ -294,7 +231,7 @@ export default function ScanBillPage() {
         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--primary)]">
-              ✦ Quét &amp; Chia Bill
+              Quét &amp; Chia Bill
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
               Quét hóa đơn, chia tiền gọn lẹ
