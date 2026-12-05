@@ -27,6 +27,8 @@ export default function ScanGuideCard({
   onCaptureCamera,
   onReset,
 }: ScanGuideCardProps) {
+  const isScanning = step === "scanning";
+
   return (
     <section className="hud-card flex flex-col justify-between rounded-3xl p-6 sm:p-7 lg:col-span-5">
       <div>
@@ -34,14 +36,17 @@ export default function ScanGuideCard({
           Thao tác nhanh
         </span>
         <p className="mt-1 text-sm text-[var(--text-soft)]">
-          Chọn nguồn ảnh hoặc quét lại hóa đơn mới
+          {isScanning
+            ? "Đang quét hóa đơn, vui lòng chờ hoàn tất..."
+            : "Chọn nguồn ảnh hoặc quét lại hóa đơn mới"}
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
           <button
             type="button"
+            disabled={isScanning}
             onClick={onPickFile}
-            className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 text-left transition hover:border-[var(--border-strong)]"
+            className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 text-left transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--border)]"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--icon-background)] text-[var(--icon-color)]">
               <ImageIcon size={20} />
@@ -69,8 +74,9 @@ export default function ScanGuideCard({
           ) : (
             <button
               type="button"
+              disabled={isScanning}
               onClick={onCaptureCamera}
-              className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 text-left transition hover:border-[var(--border-strong)]"
+              className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 text-left transition hover:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--border)]"
             >
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--icon-background)] text-[var(--icon-color)]">
                 <Camera size={20} />

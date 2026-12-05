@@ -23,10 +23,12 @@ export default function BillUploadCard({
   onReset,
 }: BillUploadCardProps) {
   const [dragOver, setDragOver] = useState(false);
+  const isScanning = step === "scanning";
 
   const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     setDragOver(false);
+    if (isScanning) return;
     onFileSelect(e.dataTransfer.files?.[0]);
   };
 
@@ -48,8 +50,9 @@ export default function BillUploadCard({
         {step !== "idle" && (
           <button
             type="button"
+            disabled={isScanning}
             onClick={onReset}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--primary)]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-[var(--border)] disabled:hover:text-[var(--text-muted)]"
           >
             <X size={14} />
             <span>Đổi ảnh</span>
@@ -151,7 +154,7 @@ export default function BillUploadCard({
                   Đang nhận diện nội dung hóa đơn...
                 </p>
                 <p className="text-xs text-[var(--text-muted)]">
-                  Quá trình mất khoảng 2–5 giây, vui lòng giữ nguyên trang.
+                  Quá trình mất khoảng 2–5 giây, các thao tác chọn/đổi ảnh tạm khóa.
                 </p>
               </div>
             </div>

@@ -30,6 +30,10 @@ export default function ScanBillPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const scanIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const isScanning = step === "scanning";
 
   useEffect(() => {
     try {
@@ -49,8 +53,15 @@ export default function ScanBillPage() {
     };
   }, [imagePreview]);
 
+  // Hủy request đang chạy nếu người dùng rời trang
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
   const loadFile = (file?: File | null) => {
-    if (!file) return;
+    if (isScanning || !file) return;
     if (!file.type.startsWith("image/")) {
       setError("Vui lòng chọn tệp hình ảnh hợp lệ.");
       return;
@@ -69,20 +80,33 @@ export default function ScanBillPage() {
   };
 
   const processOCR = async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || isScanning) return;
+
+    // Hủy yêu cầu cũ (nếu có) và đánh dấu ID cho phiên quét mới nhất
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const currentScanId = ++scanIdRef.current;
+
     setStep("scanning");
     setError("");
 
     try {
       const optimizedFile = await compressImageFile(selectedFile);
+      if (scanIdRef.current !== currentScanId) return;
+
       const formData = new FormData();
       formData.append("billImage", optimizedFile);
 
       const response = await fetch("/api/scan-bill", {
         method: "POST",
         body: formData,
+        signal: controller.signal,
       });
       const result = await response.json();
+
+      // Bỏ qua nếu kết quả trả về thuộc yêu cầu cũ
+      if (scanIdRef.current !== currentScanId) return;
 
       if (!response.ok) {
         throw new Error(result.error || "Không thể xử lý hóa đơn. Vui lòng thử lại.");
@@ -103,6 +127,12 @@ export default function ScanBillPage() {
       setAssignments({});
       setStep("result");
     } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        scanIdRef.current !== currentScanId
+      ) {
+        return;
+      }
       setError(
         err instanceof Error
           ? err.message
@@ -113,6 +143,9 @@ export default function ScanBillPage() {
   };
 
   const reset = () => {
+    if (isScanning) return;
+    scanIdRef.current += 1;
+    abortControllerRef.current?.abort();
     setStep("idle");
     setImagePreview(null);
     setSelectedFile(null);
@@ -231,7 +264,7 @@ export default function ScanBillPage() {
         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--primary)]">
-              Quét &amp; Chia Bill
+              ✦ Quét &amp; Chia Bill
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
               Quét hóa đơn, chia tiền gọn lẹ
@@ -262,11 +295,12 @@ export default function ScanBillPage() {
           </div>
         )}
 
-        {/* Input file ẩn cho thiết bị và camera */}
+        {/* Input file ẩn cho thiết bị và camera — khóa khi đang quét */}
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
+          disabled={isScanning}
           className="hidden"
           onChange={(e) => {
             loadFile(e.target.files?.[0]);
@@ -278,6 +312,7 @@ export default function ScanBillPage() {
           type="file"
           accept="image/*"
           capture="environment"
+          disabled={isScanning}
           className="hidden"
           onChange={(e) => {
             loadFile(e.target.files?.[0]);
@@ -291,16 +326,16 @@ export default function ScanBillPage() {
             step={step}
             imagePreview={imagePreview}
             onFileSelect={loadFile}
-            onPickFile={() => fileInputRef.current?.click()}
-            onCaptureCamera={() => cameraInputRef.current?.click()}
+            onPickFile={() => !isScanning && fileInputRef.current?.click()}
+            onCaptureCamera={() => !isScanning && cameraInputRef.current?.click()}
             onScan={processOCR}
             onReset={reset}
           />
 
           <ScanGuideCard
             step={step}
-            onPickFile={() => fileInputRef.current?.click()}
-            onCaptureCamera={() => cameraInputRef.current?.click()}
+            onPickFile={() => !isScanning && fileInputRef.current?.click()}
+            onCaptureCamera={() => !isScanning && cameraInputRef.current?.click()}
             onReset={reset}
           />
 
