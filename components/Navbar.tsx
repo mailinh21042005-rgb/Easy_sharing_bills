@@ -16,11 +16,6 @@ import {
 import ThemeToggle from "./ThemeToggle";
 import { authClient } from "@/lib/auth-client";
 
-interface StoredUser {
-  id: string;
-  ten?: string;
-}
-
 const NAV_ITEMS = [
   { href: "/", label: "Trang chủ", icon: Home },
   { href: "/groups", label: "Nhóm của tôi", icon: Users, hasBadge: true },
@@ -30,34 +25,13 @@ const NAV_ITEMS = [
 ];
 
 export default function Navbar() {
-  const { data: session } = authClient.useSession();
-  const [user, setUser] = useState<StoredUser | null>(null);
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
   const [hasNewNotif, setHasNewNotif] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
-
-  useEffect(() => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        const parsedUser: { id?: unknown; ten?: unknown } = JSON.parse(userStr);
-        const userId = parsedUser.id;
-        if (typeof userId === "string" || typeof userId === "number") {
-          setUser({
-            id: String(userId),
-            ten: typeof parsedUser.ten === "string" ? parsedUser.ten : undefined,
-          });
-        } else {
-          setUser(null);
-        }
-      } catch {
-        setUser(null);
-      }
-    }
-  }, []);
 
   useEffect(() => {
     const handleClearNotif = () => setHasNewNotif(false);
@@ -79,8 +53,8 @@ export default function Navbar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const userName = session?.user.name || user?.ten || "";
-  const isLoggedIn = Boolean(session?.user || user);
+  const userName = session?.user.ten || "";
+  const isLoggedIn = Boolean(session?.user);
   const avatarLetter = userName ? userName.charAt(0).toUpperCase() : "U";
 
   const handleLogout = async () => {
@@ -93,7 +67,6 @@ export default function Navbar() {
       }
       localStorage.removeItem("token");
       localStorage.removeItem("user");
-      setUser(null);
       setIsDropdownOpen(false);
       router.push("/login");
     } catch {
@@ -154,7 +127,9 @@ export default function Navbar() {
           <div className="flex shrink-0 items-center gap-3">
             <ThemeToggle />
 
-            {isLoggedIn ? (
+            {isSessionPending ? (
+              <div aria-hidden="true" className="h-10 w-24" />
+            ) : isLoggedIn ? (
               <div className="relative flex items-center gap-3" ref={dropdownRef}>
                 <button
                   onClick={() => setIsDropdownOpen(!isDropdownOpen)}

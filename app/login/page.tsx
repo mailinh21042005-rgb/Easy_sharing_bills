@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
@@ -10,6 +10,7 @@ import {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
   const isSignUp = searchParams.get("mode") === "signup";
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -19,6 +20,12 @@ function LoginForm() {
   const [passwordLength, setPasswordLength] = useState(0);
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const label = isSignUp ? "Đăng ký" : "Đăng nhập";
+
+  useEffect(() => {
+    if (!isSessionPending && session?.user) {
+      router.replace("/");
+    }
+  }, [isSessionPending, router, session]);
 
   const showFormError = (message: string) => {
     setError(message);
@@ -90,6 +97,16 @@ function LoginForm() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (isSessionPending || session?.user) {
+    return (
+      <main className="flex min-h-[calc(100dvh-5rem)] items-center justify-center px-4">
+        <p className="text-sm text-[var(--text-muted)]">
+          Đang kiểm tra trạng thái đăng nhập...
+        </p>
+      </main>
+    );
   }
 
   return (
