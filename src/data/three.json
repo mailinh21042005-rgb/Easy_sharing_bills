@@ -1,0 +1,56 @@
+{
+  "stage": {
+    "maxLookX": 8,
+    "maxLookY": 6
+  },
+  "characters": [
+    {
+      "id": "purple",
+      "color": "#6d28d9",
+      "shape": "rect-top",
+      "width": 128,
+      "height": 270,
+      "zIndex": 1,
+      "eyeColor": "#ffffff",
+      "passwordTilt": -6,
+      "revealTilt": 5,
+      "errorShakeAngle": 10
+    },
+    {
+      "id": "black",
+      "color": "#111827",
+      "shape": "rect-top",
+      "width": 100,
+      "height": 320,
+      "zIndex": 2,
+      "eyeColor": "#ffffff",
+      "passwordTilt": 4,
+      "revealTilt": -8,
+      "errorShakeAngle": -12
+    },
+    {
+      "id": "orange",
+      "color": "#fb923c",
+      "shape": "semicircle-bottom",
+      "width": 96,
+      "height": 92,
+      "zIndex": 4,
+      "eyeColor": "#111827",
+      "passwordTilt": 0,
+      "revealTilt": 0,
+      "errorShakeAngle": 8
+    },
+    {
+      "id": "yellow",
+      "color": "#facc15",
+      "shape": "dome-bottom",
+      "width": 132,
+      "height": 148,
+      "zIndex": 5,
+      "eyeColor": "#111827",
+      "passwordTilt": 5,
+      "revealTilt": -5,
+      "errorShakeAngle": 11
+    }
+  ]
+}

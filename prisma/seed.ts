@@ -57,6 +57,7 @@ async function main() {
   const createdUsers = await prisma.user.createManyAndReturn({
     data: USERS.map(({ roleName, ...u }) => ({
       ...u,
+      name: [u.hodem, u.tenlot, u.ten].filter(Boolean).join(' '),
       role_id: roleMap.get(roleName)!,
     })),
   });
