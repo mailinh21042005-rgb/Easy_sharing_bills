@@ -19,6 +19,7 @@
     "better-auth": "^1.7.29",
     "dotenv": "^18.0.10",
     "next": "^16.4.6",
+    "next-cloudinary": "^7.1.1",
     "pg": "^8.23.1",
     "postcss": "^8.5.34",
     "pulsoicon-react": "^6.2.1",

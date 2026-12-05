@@ -10,10 +10,12 @@ import {
   LogOut,
   Receipt,
   Sparkles,
+  UserRound,
   UserPlus,
   Users,
 } from "pulsoicon-react";
 import ThemeToggle from "./ThemeToggle";
+import UserAvatar from "./UserAvatar";
 import { authClient } from "@/lib/auth-client";
 
 const NAV_ITEMS = [
@@ -53,9 +55,9 @@ export default function Navbar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const userName = session?.user.ten || "";
+  const userName = session?.user.ten || session?.user.name || "";
+  const userAvatar = session?.user.avatar ?? session?.user.image;
   const isLoggedIn = Boolean(session?.user);
-  const avatarLetter = userName ? userName.charAt(0).toUpperCase() : "U";
 
   const handleLogout = async () => {
     setLogoutError("");
@@ -135,9 +137,11 @@ export default function Navbar() {
                   onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                   className="flex items-center gap-2 transition hover:opacity-80 focus:outline-none sm:gap-3"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] font-semibold text-[var(--avatar-text)] shadow-sm">
-                    {avatarLetter}
-                  </div>
+                  <UserAvatar
+                    src={userAvatar}
+                    name={userName}
+                    className="h-10 w-10 shadow-sm"
+                  />
                   <span className="hidden max-w-[100px] truncate whitespace-nowrap text-sm font-medium text-[var(--text)] sm:block">
                     {userName}
                   </span>
@@ -145,6 +149,14 @@ export default function Navbar() {
 
                 {isDropdownOpen && (
                   <div className="hud-card absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl py-2">
+                    <Link
+                      href="/profile"
+                      onClick={() => setIsDropdownOpen(false)}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--surface-soft)]"
+                    >
+                      <UserRound size={17} className="text-[var(--primary)]" />
+                      <span>Hồ sơ</span>
+                    </Link>
                     <Link
                       href="/friends"
                       onClick={() => setIsDropdownOpen(false)}
