@@ -83,9 +83,9 @@ Hãy phân tích hình ảnh hóa đơn và trích xuất chính xác:
    - unitPrice: Đơn giá của 1 sản phẩm (số nguyên VNĐ, bỏ dấu chấm/phẩy).
    - originalPrice: Giá gốc trước giảm giá của 1 sản phẩm (nếu có gạch ngang hoặc ghi giá cũ, ngược lại để null).
    - totalPrice: Thành tiền của dòng món hàng đó (số nguyên VNĐ).
-2. grandTotal: Tổng tiền thanh toán cuối cùng trên hóa đơn (sau giảm giá, VAT, phí dịch vụ nếu có; số nguyên VNĐ). Nếu hóa đơn không ghi dòng tổng cộng, hãy tự cộng tổng thành tiền các món.
+2. grandTotal: Tổng tiền thanh toán cuối cùng trên hóa đơn (sau giảm giá, thuế, phí dịch vụ nếu có; số nguyên VNĐ). Nếu hóa đơn không ghi dòng tổng cộng, hãy tự cộng tổng thành tiền các món.
 
-Lưu ý: Không đưa các dòng tiêu đề, mã giảm giá, tiền thừa, VAT hay tổng cộng vào mảng items.`;
+Lưu ý: Không đưa các dòng tiêu đề, mã giảm giá, tiền thừa hay tổng cộng vào mảng items.`;
 
     const geminiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,

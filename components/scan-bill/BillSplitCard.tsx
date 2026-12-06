@@ -16,6 +16,8 @@ import {
 import {
   BillAssignments,
   BillItem,
+  DiscountType,
+  ExtraDiscount,
   Participant,
   SplitCalculationResult,
   formatVND,
@@ -23,10 +25,14 @@ import {
 
 interface BillSplitCardProps {
   items: BillItem[];
-  grandTotal: number;
+  baseBillTotal: number;
+  finalTotal: number;
+  extraDiscount: ExtraDiscount;
+  extraDiscountAmount: number;
   participants: Participant[];
   assignments: BillAssignments;
   splitResult: SplitCalculationResult;
+  onChangeExtraDiscount: (discount: ExtraDiscount) => void;
   onAddParticipant: (name: string) => void;
   onRemoveParticipant: (memberId: string) => void;
   onToggleCheck: (itemId: string, memberId: string) => void;
@@ -38,10 +44,14 @@ interface BillSplitCardProps {
 
 export default function BillSplitCard({
   items,
-  grandTotal,
+  baseBillTotal,
+  finalTotal,
+  extraDiscount,
+  extraDiscountAmount,
   participants,
   assignments,
   splitResult,
+  onChangeExtraDiscount,
   onAddParticipant,
   onRemoveParticipant,
   onToggleCheck,
@@ -89,13 +99,55 @@ export default function BillSplitCard({
     setShowAddItemForm(false);
   };
 
+  const handleDiscountTypeChange = (nextType: DiscountType) => {
+    if (nextType === extraDiscount.type) return;
+    onChangeExtraDiscount({ type: nextType, value: 0 });
+  };
+
+  const handleDiscountValueChange = (rawInput: string) => {
+    if (extraDiscount.type === "percent") {
+      const cleaned = rawInput.replace(/[^0-9.]/g, "");
+      const parsed = parseFloat(cleaned);
+      const clamped = Number.isNaN(parsed)
+        ? 0
+        : Math.min(100, Math.max(0, parsed));
+      onChangeExtraDiscount({ type: "percent", value: clamped });
+      return;
+    }
+
+    const digits = rawInput.replace(/\D/g, "");
+    const amount = digits ? parseInt(digits, 10) : 0;
+    onChangeExtraDiscount({ type: "amount", value: amount });
+  };
+
+  const getPersonExtraSaved = (rawTotal: number, personFinalTotal: number) => {
+    if (extraDiscountAmount <= 0 || splitResult.itemsSum <= 0) return 0;
+    const beforeExtra = Math.round(
+      rawTotal * (baseBillTotal / splitResult.itemsSum)
+    );
+    return Math.max(0, beforeExtra - personFinalTotal);
+  };
+
   const handleCopyResult = () => {
+    const headerLines =
+      extraDiscountAmount > 0
+        ? [
+            `🧾 KẾT QUẢ CHIA TIỀN HÓA ĐƠN`,
+            `• Tổng trên hóa đơn: ${formatVND(baseBillTotal)}`,
+            `• Giảm giá ngoài lề: -${formatVND(extraDiscountAmount)}`,
+            `• Tổng thanh toán: ${formatVND(finalTotal)}`,
+          ]
+        : [`🧾 KẾT QUẢ CHIA TIỀN HÓA ĐƠN (Tổng: ${formatVND(finalTotal)})`];
+
     const lines = [
-      `🧾 KẾT QUẢ CHIA TIỀN HÓA ĐƠN (Tổng: ${formatVND(grandTotal)})`,
+      ...headerLines,
       `--------------------------------`,
-      ...splitResult.summaryList.map(
-        (p) => `• ${p.name}: ${formatVND(p.finalTotal)}`
-      ),
+      ...splitResult.summaryList.map((p) => {
+        const extraSaved = getPersonExtraSaved(p.rawTotal, p.finalTotal);
+        return extraSaved > 0
+          ? `• ${p.name}: ${formatVND(p.finalTotal)} (giảm thêm ${formatVND(extraSaved)})`
+          : `• ${p.name}: ${formatVND(p.finalTotal)}`;
+      }),
     ];
     navigator.clipboard.writeText(lines.join("\n"));
     setCopied(true);
@@ -131,7 +183,7 @@ export default function BillSplitCard({
               Tổng thanh toán
             </span>
             <span className="text-lg font-bold text-[var(--primary)]">
-              {formatVND(grandTotal)}
+              {formatVND(finalTotal)}
             </span>
           </div>
         </div>
@@ -209,7 +261,7 @@ export default function BillSplitCard({
           </p>
         </div>
       ) : (
-        /* Bố cục 2 cột: Trái chọn món & khẩu phần (7 cột) — Phải kết quả từng người (5 cột) */
+        /* Bố cục 2 cột: Trái chọn món & khẩu phần (7 cột) — Phải giảm giá ngoài lề & kết quả (5 cột) */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* CỘT TRÁI: Nhập tên + Bảng checkbox & khẩu phần */}
           <div className="flex flex-col gap-5 lg:col-span-7">
@@ -466,7 +518,7 @@ export default function BillSplitCard({
             )}
           </div>
 
-          {/* CỘT PHẢI: Tổng kết từng người (cập nhật trực tiếp) */}
+          {/* CỘT PHẢI: Giảm giá ngoài lề + Tổng kết từng người */}
           <div className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-5 lg:col-span-5">
             <div>
               <div className="mb-4 flex items-center justify-between">
@@ -485,12 +537,126 @@ export default function BillSplitCard({
                 )}
               </div>
 
+              {/* Khung nhập giảm giá ngoài lề (không có trên bill) */}
+              <div className="mb-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="extra-bill-discount"
+                    className="text-xs font-semibold text-[var(--text)]"
+                  >
+                    Giảm giá ngoài lề (không có trên bill)
+                  </label>
+
+                  <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-0.5 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => handleDiscountTypeChange("amount")}
+                      className={`rounded-lg px-2.5 py-1 transition ${
+                        extraDiscount.type === "amount"
+                          ? "[background:var(--button-primary)] text-[var(--button-primary-text)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      VNĐ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDiscountTypeChange("percent")}
+                      className={`rounded-lg px-2.5 py-1 transition ${
+                        extraDiscount.type === "percent"
+                          ? "[background:var(--button-primary)] text-[var(--button-primary-text)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      %
+                    </button>
+                  </div>
+                </div>
+
+                <p className="mb-2.5 text-[11px] text-[var(--text-muted)]">
+                  Áp dụng voucher ví điện tử, ưu đãi thẻ hoặc khoản giảm thêm ngoài hóa đơn
+                </p>
+
+                <div className="relative flex items-center">
+                  <input
+                    id="extra-bill-discount"
+                    type="text"
+                    inputMode={
+                      extraDiscount.type === "percent" ? "decimal" : "numeric"
+                    }
+                    value={
+                      extraDiscount.value > 0 ? String(extraDiscount.value) : ""
+                    }
+                    onChange={(e) => handleDiscountValueChange(e.target.value)}
+                    placeholder={
+                      extraDiscount.type === "percent"
+                        ? "Nhập % giảm thêm (VD: 10, 15...)"
+                        : "Nhập số tiền giảm thêm (VD: 30000)"
+                    }
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] py-2 pl-3.5 pr-16 text-sm font-semibold text-[var(--text)] outline-none transition focus:border-[var(--primary)]"
+                  />
+
+                  <div className="absolute right-2.5 flex items-center gap-1.5">
+                    {extraDiscount.value > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeExtraDiscount({
+                            type: extraDiscount.type,
+                            value: 0,
+                          })
+                        }
+                        title="Xóa giảm giá ngoài lề"
+                        className="rounded-md p-0.5 text-[var(--text-muted)] transition hover:text-[var(--danger)]"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                    <span className="text-xs font-bold text-[var(--text-muted)]">
+                      {extraDiscount.type === "percent" ? "%" : "₫"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Tóm tắt tổng trên bill -> giảm giá ngoài lề -> tổng thanh toán */}
+                <div className="mt-3 space-y-1 border-t border-[var(--border)] pt-2.5 text-xs">
+                  <div className="flex items-center justify-between text-[var(--text-muted)]">
+                    <span>Tổng trên hóa đơn</span>
+                    <span className="font-semibold text-[var(--text)]">
+                      {formatVND(baseBillTotal)}
+                    </span>
+                  </div>
+
+                  {extraDiscountAmount > 0 && (
+                    <div className="flex items-center justify-between text-[var(--success)]">
+                      <span>
+                        Giảm giá ngoài lề
+                        {extraDiscount.type === "percent" &&
+                        extraDiscount.value > 0
+                          ? ` (${extraDiscount.value}%)`
+                          : ""}
+                      </span>
+                      <span className="font-bold">
+                        -{formatVND(extraDiscountAmount)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-1 text-sm font-bold text-[var(--text)]">
+                    <span>Tổng thanh toán</span>
+                    <span className="text-[var(--primary)]">
+                      {formatVND(finalTotal)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {splitResult.hasDiscountOrFee && (
                 <div className="mb-4 flex items-start gap-2 rounded-xl border border-[var(--border)] bg-[var(--warning-soft)] px-3.5 py-2.5 text-xs text-[var(--warning)]">
                   <Lightbulb size={15} className="mt-0.5 shrink-0" />
                   <span>
                     Bill có giảm giá/phụ phí ({formatVND(splitResult.itemsSum)} →{" "}
-                    {formatVND(grandTotal)}), tiền từng người đã tự động điều chỉnh theo tỷ lệ.
+                    {formatVND(finalTotal)}), tiền từng người đã tự động điều chỉnh theo tỷ lệ.
                   </span>
                 </div>
               )}
@@ -501,43 +667,57 @@ export default function BillSplitCard({
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {splitResult.summaryList.map((person) => (
-                    <div
-                      key={person.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition hover:border-[var(--border-strong)]"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] text-sm font-bold text-[var(--avatar-text)]">
-                          {person.name.charAt(0).toUpperCase()}
+                  {splitResult.summaryList.map((person) => {
+                    const extraSaved = getPersonExtraSaved(
+                      person.rawTotal,
+                      person.finalTotal
+                    );
+
+                    return (
+                      <div
+                        key={person.id}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition hover:border-[var(--border-strong)]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--avatar-background)] text-sm font-bold text-[var(--avatar-text)]">
+                            {person.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[var(--text)]">
+                              {person.name}
+                            </p>
+                            <p className="truncate text-xs text-[var(--text-muted)]">
+                              {person.details.length > 0
+                                ? person.details
+                                    .map((d) => {
+                                      if (d.sharedWith <= 1) return d.name;
+                                      const isEqualShare =
+                                        Math.abs(
+                                          d.portion * d.sharedWith - d.totalPortions
+                                        ) < 1e-6;
+                                      return isEqualShare
+                                        ? `${d.name} (1/${d.sharedWith})`
+                                        : `${d.name} (${d.portion}/${d.totalPortions} phần)`;
+                                    })
+                                    .join(", ")
+                                : "Chưa chọn món nào"}
+                            </p>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-[var(--text)]">
-                            {person.name}
+
+                        <div className="shrink-0 text-right">
+                          <p className="text-base font-bold text-[var(--primary)]">
+                            {formatVND(person.finalTotal)}
                           </p>
-                          <p className="truncate text-xs text-[var(--text-muted)]">
-                            {person.details.length > 0
-                              ? person.details
-                                  .map((d) => {
-                                    if (d.sharedWith <= 1) return d.name;
-                                    const isEqualShare =
-                                      Math.abs(
-                                        d.portion * d.sharedWith - d.totalPortions
-                                      ) < 1e-6;
-                                    return isEqualShare
-                                      ? `${d.name} (1/${d.sharedWith})`
-                                      : `${d.name} (${d.portion}/${d.totalPortions} phần)`;
-                                  })
-                                  .join(", ")
-                              : "Chưa chọn món nào"}
-                          </p>
+                          {extraSaved > 0 && (
+                            <p className="text-[11px] font-semibold text-[var(--success)]">
+                              Giảm thêm -{formatVND(extraSaved)}
+                            </p>
+                          )}
                         </div>
                       </div>
-
-                      <p className="shrink-0 text-base font-bold text-[var(--primary)]">
-                        {formatVND(person.finalTotal)}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
