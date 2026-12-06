@@ -9,12 +9,16 @@ import BillSplitCard from "@/components/scan-bill/BillSplitCard";
 import {
   BillAssignments,
   BillItem,
+  ExtraDiscount,
   ParsedBillData,
   Participant,
   calculateBillSplit,
+  calculateExtraDiscountAmount,
   compressImageFile,
   formatVND,
 } from "@/components/scan-bill/types";
+
+const DEFAULT_EXTRA_DISCOUNT: ExtraDiscount = { type: "amount", value: 0 };
 
 export default function ScanBillPage() {
   const { data: session, isPending: isSessionPending } = authClient.useSession();
@@ -25,6 +29,9 @@ export default function ScanBillPage() {
     items: [],
     grandTotal: 0,
   });
+  const [extraDiscount, setExtraDiscount] = useState<ExtraDiscount>(
+    DEFAULT_EXTRA_DISCOUNT
+  );
   const [error, setError] = useState("");
 
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -34,21 +41,27 @@ export default function ScanBillPage() {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const scanIdRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const hasSeededUserRef = useRef(false);
 
   const isScanning = step === "scanning";
   const currentUserId = session?.user.id ? String(session.user.id) : null;
   const currentUserName =
     session?.user.ten?.trim() || session?.user.name?.trim() || "";
 
+  // Tự động thêm người dùng đang đăng nhập vào danh sách chia bill
   useEffect(() => {
-    if (isSessionPending) return;
-
-    if (currentUserId && currentUserName) {
-      setParticipants([{ id: currentUserId, name: currentUserName }]);
-    } else {
-      setParticipants([]);
+    if (hasSeededUserRef.current || !session?.user) return;
+    const displayName = (session.user.ten || session.user.name || "").trim();
+    if (displayName) {
+      hasSeededUserRef.current = true;
+      setParticipants([
+        {
+          id: session.user.id,
+          name: displayName,
+        },
+      ]);
     }
-  }, [currentUserId, currentUserName, isSessionPending]);
+  }, [session]);
 
   useEffect(() => {
     return () => {
@@ -62,6 +75,16 @@ export default function ScanBillPage() {
       abortControllerRef.current?.abort();
     };
   }, []);
+
+  const extraDiscountAmount = useMemo(
+    () => calculateExtraDiscountAmount(parsedData.grandTotal, extraDiscount),
+    [parsedData.grandTotal, extraDiscount]
+  );
+
+  const finalTotal = useMemo(
+    () => Math.max(0, parsedData.grandTotal - extraDiscountAmount),
+    [parsedData.grandTotal, extraDiscountAmount]
+  );
 
   const loadFile = (file?: File | null) => {
     if (isScanning || !file) return;
@@ -78,6 +101,7 @@ export default function ScanBillPage() {
     setImagePreview(URL.createObjectURL(file));
     setSelectedFile(file);
     setParsedData({ items: [], grandTotal: 0 });
+    setExtraDiscount(DEFAULT_EXTRA_DISCOUNT);
     setAssignments({});
     setStep("preview");
   };
@@ -85,7 +109,6 @@ export default function ScanBillPage() {
   const processOCR = async () => {
     if (!selectedFile || isScanning) return;
 
-    // Hủy yêu cầu cũ (nếu có) và đánh dấu ID cho phiên quét mới nhất
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -108,7 +131,6 @@ export default function ScanBillPage() {
       });
       const result = await response.json();
 
-      // Bỏ qua nếu kết quả trả về thuộc yêu cầu cũ
       if (scanIdRef.current !== currentScanId) return;
 
       if (!response.ok) {
@@ -127,6 +149,7 @@ export default function ScanBillPage() {
         ),
         grandTotal: Number(result.data.grandTotal) || 0,
       });
+      setExtraDiscount(DEFAULT_EXTRA_DISCOUNT);
       setAssignments({});
       setStep("result");
     } catch (err) {
@@ -153,6 +176,7 @@ export default function ScanBillPage() {
     setImagePreview(null);
     setSelectedFile(null);
     setParsedData({ items: [], grandTotal: 0 });
+    setExtraDiscount(DEFAULT_EXTRA_DISCOUNT);
     setAssignments({});
     setError("");
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -253,11 +277,11 @@ export default function ScanBillPage() {
     () =>
       calculateBillSplit(
         parsedData.items,
-        parsedData.grandTotal,
+        finalTotal,
         participants,
         assignments
       ),
-    [parsedData, participants, assignments]
+    [parsedData.items, finalTotal, participants, assignments]
   );
 
   return (
@@ -277,9 +301,9 @@ export default function ScanBillPage() {
           <p className="text-xs font-medium text-[var(--text-muted)]">
             {step === "result" && parsedData.items.length > 0 ? (
               <>
-                Tổng hóa đơn:{" "}
+                Tổng thanh toán:{" "}
                 <span className="font-bold text-[var(--text)]">
-                  {formatVND(parsedData.grandTotal)}
+                  {formatVND(finalTotal)}
                 </span>{" "}
                 · {parsedData.items.length} món
               </>
@@ -345,10 +369,14 @@ export default function ScanBillPage() {
           {step === "result" && (
             <BillSplitCard
               items={parsedData.items}
-              grandTotal={parsedData.grandTotal}
+              baseBillTotal={parsedData.grandTotal}
+              finalTotal={finalTotal}
+              extraDiscount={extraDiscount}
+              extraDiscountAmount={extraDiscountAmount}
               participants={participants}
               assignments={assignments}
               splitResult={splitResult}
+              onChangeExtraDiscount={setExtraDiscount}
               onAddParticipant={handleAddParticipant}
               onRemoveParticipant={handleRemoveParticipant}
               onToggleCheck={toggleCheck}
