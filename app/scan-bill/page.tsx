@@ -14,8 +14,11 @@ import {
   compressImageFile,
   formatVND,
 } from "@/components/scan-bill/types";
+import { authClient } from "@/lib/auth-client";
 
 export default function ScanBillPage() {
+  const { data: session } = authClient.useSession();
+
   const [step, setStep] = useState<"idle" | "preview" | "scanning" | "result">("idle");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -32,26 +35,24 @@ export default function ScanBillPage() {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const scanIdRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const hasSeededUserRef = useRef(false);
 
   const isScanning = step === "scanning";
 
+  // Tự động thêm người dùng đang đăng nhập vào danh sách chia bill
   useEffect(() => {
-    try {
-      const userStr = localStorage.getItem("user");
-      const user = userStr ? JSON.parse(userStr) : null;
-      const displayName = user?.ten?.trim() || user?.name?.trim();
-      if (displayName) {
-        setParticipants([
-          {
-            id: user?.id ? String(user.id) : "member-1",
-            name: displayName,
-          },
-        ]);
-      }
-    } catch {
-      // Bỏ qua nếu dữ liệu localStorage không hợp lệ
+    if (hasSeededUserRef.current || !session?.user) return;
+    const displayName = (session.user.ten || session.user.name || "").trim();
+    if (displayName) {
+      hasSeededUserRef.current = true;
+      setParticipants([
+        {
+          id: session.user.id,
+          name: displayName,
+        },
+      ]);
     }
-  }, []);
+  }, [session]);
 
   useEffect(() => {
     return () => {
@@ -88,7 +89,6 @@ export default function ScanBillPage() {
   const processOCR = async () => {
     if (!selectedFile || isScanning) return;
 
-    // Hủy yêu cầu cũ (nếu có) và đánh dấu ID cho phiên quét mới nhất
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -111,7 +111,6 @@ export default function ScanBillPage() {
       });
       const result = await response.json();
 
-      // Bỏ qua nếu kết quả trả về thuộc yêu cầu cũ
       if (scanIdRef.current !== currentScanId) return;
 
       if (!response.ok) {
@@ -266,11 +265,10 @@ export default function ScanBillPage() {
   return (
     <RequireAuth message="Vui lòng đăng nhập để sử dụng tính năng quét bill.">
       <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10">
-        {/* Header gọn 1 dòng đồng bộ Dashboard */}
         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--primary)]">
-              ✦ Quét &amp; Chia Bill
+              Quét &amp; Chia Bill
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
               Quét hóa đơn, chia tiền gọn lẹ
@@ -301,7 +299,6 @@ export default function ScanBillPage() {
           </div>
         )}
 
-        {/* Input file ẩn cho thiết bị và camera — khóa khi đang quét */}
         <input
           ref={fileInputRef}
           type="file"
@@ -326,7 +323,6 @@ export default function ScanBillPage() {
           }}
         />
 
-        {/* BENTO GRID 12 CỘT */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <BillUploadCard
             step={step}
