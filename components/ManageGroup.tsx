@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { authClient } from "@/lib/auth-client";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -9,26 +10,10 @@ interface ManageGroupProps {
 }
 
 export default function ManageGroup({ onGroupCreated }: ManageGroupProps) {
+  const { data: session } = authClient.useSession();
   const [groupName, setGroupName] = useState("");
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        const storedUser: { id?: unknown } = JSON.parse(userStr);
-        const userId = storedUser.id;
-        setCurrentUserId(
-          typeof userId === "string" || typeof userId === "number"
-            ? String(userId)
-            : null,
-        );
-      } catch {
-        setCurrentUserId(null);
-      }
-    }
-  }, []);
+  const currentUserId = session?.user.id ? String(session.user.id) : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

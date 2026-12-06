@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import RequireAuth from "@/components/RequireAuth";
+import { authClient } from "@/lib/auth-client";
 import BillUploadCard from "@/components/scan-bill/BillUploadCard";
 import ScanGuideCard from "@/components/scan-bill/ScanGuideCard";
 import BillSplitCard from "@/components/scan-bill/BillSplitCard";
@@ -21,8 +22,7 @@ import { authClient } from "@/lib/auth-client";
 const DEFAULT_EXTRA_DISCOUNT: ExtraDiscount = { type: "amount", value: 0 };
 
 export default function ScanBillPage() {
-  const { data: session } = authClient.useSession();
-
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
   const [step, setStep] = useState<"idle" | "preview" | "scanning" | "result">("idle");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -45,6 +45,9 @@ export default function ScanBillPage() {
   const hasSeededUserRef = useRef(false);
 
   const isScanning = step === "scanning";
+  const currentUserId = session?.user.id ? String(session.user.id) : null;
+  const currentUserName =
+    session?.user.ten?.trim() || session?.user.name?.trim() || "";
 
   // Tự động thêm người dùng đang đăng nhập vào danh sách chia bill
   useEffect(() => {
