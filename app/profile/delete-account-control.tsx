@@ -39,8 +39,6 @@ export default function DeleteAccountControl() {
             const result = await deleteAccount(formData);
             setState(result);
             if (result.success) {
-              localStorage.removeItem("token");
-              localStorage.removeItem("user");
               await refetch({ query: { disableCookieCache: true } });
               router.replace("/login");
               router.refresh();

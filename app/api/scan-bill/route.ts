@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireUser } from "@/lib/dal";
+import { z } from "zod";
 
 interface ParsedBillItem {
   name: string;
@@ -24,8 +26,18 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15MB
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const billImageSchema = z
+  .file()
+  .min(1, "Vui lòng tải lên tệp hình ảnh hóa đơn hợp lệ.")
+  .max(MAX_FILE_SIZE, "Kích thước ảnh vượt quá 15 MB.")
+  .mime(
+    [...ALLOWED_MIME_TYPES],
+    "Định dạng ảnh không hỗ trợ. Hãy dùng JPG, PNG, WEBP hoặc HEIC.",
+  );
 
 export async function POST(request: NextRequest) {
+  await requireUser();
+
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -37,29 +49,16 @@ export async function POST(request: NextRequest) {
 
     const formData = await request.formData();
     const file = formData.get("billImage");
-
-    if (!(file instanceof File) || file.size === 0) {
+    const parsedFile = billImageSchema.safeParse(file);
+    if (!parsedFile.success) {
       return NextResponse.json(
-        { error: "Vui lòng tải lên tệp hình ảnh hóa đơn hợp lệ." },
-        { status: 400 }
+        { error: parsedFile.error.issues[0]?.message ?? "Ảnh hóa đơn không hợp lệ." },
+        { status: 400 },
       );
     }
+    const validatedFile = parsedFile.data;
 
-    if (!ALLOWED_MIME_TYPES.has(file.type)) {
-      return NextResponse.json(
-        { error: "Định dạng ảnh không hỗ trợ. Hãy dùng JPG, PNG, WEBP hoặc HEIC." },
-        { status: 400 }
-      );
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { error: "Kích thước ảnh vượt quá 15 MB." },
-        { status: 400 }
-      );
-    }
-
-    const arrayBuffer = await file.arrayBuffer();
+    const arrayBuffer = await validatedFile.arrayBuffer();
     const base64Image = Buffer.from(arrayBuffer).toString("base64");
 
     const prompt = `Bạn là hệ thống trích xuất dữ liệu hóa đơn mua hàng / ăn uống tại Việt Nam.
@@ -90,7 +89,7 @@ Lưu ý: Không đưa các dòng tiêu đề, mã giảm giá, tiền thừa, VA
                 { text: prompt },
                 {
                   inlineData: {
-                    mimeType: file.type,
+                    mimeType: validatedFile.type,
                     data: base64Image,
                   },
                 },
