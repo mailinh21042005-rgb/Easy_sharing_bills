@@ -101,9 +101,6 @@ export async function deleteAccount(
       transaction.account.deleteMany({
         where: { userId: user.id },
       }),
-      transaction.verification.deleteMany({
-        where: { identifier: user.email },
-      }),
     ]);
 
     return { error: null, success: true as const };
