@@ -4,36 +4,20 @@ import { useState, useEffect, useCallback } from "react";
 import GroupCard from "@/components/GroupCard";
 import ManageGroup from "@/components/ManageGroup";
 import GroupDetail, { GroupItem } from "@/components/GroupDetail";
+import { authClient } from "@/lib/auth-client";
 import { getSocket } from "@/lib/socket";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 export default function MyGroupsPage() {
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
+  const currentUserId = session?.user?.id ?? null;
+
   const [groups, setGroups] = useState<GroupItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<GroupItem | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
-
-  useEffect(() => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        const storedUser: { id?: unknown } = JSON.parse(userStr);
-        const userId = storedUser.id;
-        setCurrentUserId(
-          typeof userId === "string" || typeof userId === "number"
-            ? String(userId)
-            : null,
-        );
-      } catch {
-        setCurrentUserId(null);
-      }
-    }
-    setAuthChecked(true);
-  }, []);
 
   // Nhận thông báo tin nhắn mới từ nhóm qua Socket
   useEffect(() => {
@@ -77,10 +61,10 @@ export default function MyGroupsPage() {
   }, [currentUserId]);
 
   useEffect(() => {
-    if (authChecked) {
+    if (!isSessionPending) {
       fetchMyGroups();
     }
-  }, [authChecked, fetchMyGroups, refreshTrigger]);
+  }, [isSessionPending, fetchMyGroups, refreshTrigger]);
 
   const handleGroupUpdated = () => {
     setRefreshTrigger((prev) => prev + 1);
@@ -110,7 +94,7 @@ export default function MyGroupsPage() {
     window.dispatchEvent(new Event("clearNavbarNotif"));
   };
 
-  if (!authChecked) {
+  if (isSessionPending) {
     return (
       <main className="mx-auto max-w-7xl px-6 py-20 text-center text-[var(--text-muted)] lg:px-10">
         Đang kiểm tra đăng nhập...
@@ -132,7 +116,7 @@ export default function MyGroupsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-10 relative lg:px-10">
+    <main className="relative mx-auto max-w-7xl px-6 py-10 lg:px-10">
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-semibold text-[var(--text)]">
@@ -157,7 +141,7 @@ export default function MyGroupsPage() {
         </div>
       ) : groups.length === 0 ? (
         <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] py-20 text-center">
-          <div className="text-4xl mb-4">👥</div>
+          <div className="mb-4 text-4xl">👥</div>
           <h3 className="text-xl font-medium text-[var(--text)]">
             Bạn chưa tham gia nhóm nào
           </h3>
@@ -171,12 +155,12 @@ export default function MyGroupsPage() {
             <div
               key={group.id}
               onClick={() => handleGroupClick(group)}
-              className="cursor-pointer relative"
+              className="relative cursor-pointer"
             >
               {group.hasUnread ? (
-                <span className="absolute -right-1 -top-1 z-10 h-4 w-4 rounded-full bg-[var(--danger)] border-2 border-[var(--background)] shadow-sm"></span>
+                <span className="absolute -right-1 -top-1 z-10 h-4 w-4 rounded-full border-2 border-[var(--background)] bg-[var(--danger)] shadow-sm"></span>
               ) : (
-                <span className="absolute -right-1 -top-1 z-10 h-4 w-4 rounded-full bg-[var(--success)] border-2 border-[var(--background)] shadow-sm"></span>
+                <span className="absolute -right-1 -top-1 z-10 h-4 w-4 rounded-full border-2 border-[var(--background)] bg-[var(--success)] shadow-sm"></span>
               )}
 
               <GroupCard
@@ -202,10 +186,9 @@ export default function MyGroupsPage() {
         </div>
       )}
 
-      {/* Modal Chi tiết Nhóm */}
       {selectedGroup && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-2xl bg-[var(--background)] rounded-3xl shadow-2xl p-6">
+          <div className="relative w-full max-w-2xl rounded-3xl bg-[var(--background)] p-6 shadow-2xl">
             <button
               onClick={() => setSelectedGroup(null)}
               className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--border)]"
@@ -223,10 +206,9 @@ export default function MyGroupsPage() {
         </div>
       )}
 
-      {/* Modal Tạo nhóm */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[var(--background)] shadow-2xl p-6">
+          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-[var(--background)] p-6 shadow-2xl">
             <button
               onClick={() => setShowCreateModal(false)}
               className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--border)]"

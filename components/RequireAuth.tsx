@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { authClient } from "@/lib/auth-client";
 
 interface RequireAuthProps {
   children: ReactNode;
@@ -11,25 +12,9 @@ export default function RequireAuth({
   children,
   message = "Vui lòng đăng nhập để tiếp tục.",
 }: RequireAuthProps) {
-  const [status, setStatus] = useState<"checking" | "guest" | "authed">(
-    "checking"
-  );
+  const { data: session, isPending } = authClient.useSession();
 
-  useEffect(() => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        const parsed = JSON.parse(userStr);
-        setStatus(parsed?.id ? "authed" : "guest");
-      } catch {
-        setStatus("guest");
-      }
-    } else {
-      setStatus("guest");
-    }
-  }, []);
-
-  if (status === "checking") {
+  if (isPending) {
     return (
       <main className="mx-auto max-w-7xl px-6 py-20 text-center lg:px-10">
         <p className="text-[var(--text-muted)]">Đang kiểm tra...</p>
@@ -37,7 +22,7 @@ export default function RequireAuth({
     );
   }
 
-  if (status === "guest") {
+  if (!session?.user) {
     return (
       <main className="mx-auto max-w-7xl px-6 py-20 text-center lg:px-10">
         <h2 className="text-2xl font-bold text-[var(--text)]">
