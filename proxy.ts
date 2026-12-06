@@ -19,7 +19,7 @@ export const config = {
     "/notifications/:path*",
     "/scan-bill/:path*",
     "/minigames/:path*",
-    "/transactions/:path*",
+    "/transaction/:path*",
     "/complete-profile/:path*",
   ],
 };
