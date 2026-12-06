@@ -1,5 +1,18 @@
 const THEME_CHANGE = "share-money:theme-change";
 
+// Static script: runs in the document head, before React hydration.
+// Keep the storage key and the root class consistent with setTheme().
+export const THEME_INIT_SCRIPT = `
+(function () {
+  try {
+    var savedTheme = localStorage.getItem("theme");
+    document.documentElement.classList.toggle("dark", savedTheme === "dark");
+  } catch {
+    // Storage can be unavailable; leave the default theme intact.
+  }
+})();
+`;
+
 export function getTheme() {
   return document.documentElement.classList.contains("dark");
 }

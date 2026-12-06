@@ -11,9 +11,11 @@ export default function ThemeToggle() {
 
   useEffect(() => {
     try {
+      // Fallback if the early initialization script could not run.
       const savedTheme = localStorage.getItem("theme");
       if (savedTheme === "dark" || savedTheme === "light") {
-        setTheme(savedTheme === "dark", false);
+        const savedDark = savedTheme === "dark";
+        if (getTheme() !== savedDark) setTheme(savedDark, false);
       }
     } catch {
       // Theme still works when storage is unavailable.
@@ -87,17 +89,14 @@ export default function ThemeToggle() {
       aria-label={isDark ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"}
       className="group flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--button-secondary)] text-[var(--text)] transition hover:border-[var(--border-strong)] hover:text-[var(--primary)]"
     >
-      {isDark ? (
-        <Sun
-          size={20}
-          className="transition-transform duration-300 group-hover:rotate-45"
-        />
-      ) : (
-        <Moon
-          size={20}
-          className="transition-transform duration-300 group-hover:-rotate-12"
-        />
-      )}
+      <Sun
+        size={20}
+        className="hidden dark:block transition-transform duration-300 group-hover:rotate-45"
+      />
+      <Moon
+        size={20}
+        className="dark:hidden transition-transform duration-300 group-hover:-rotate-12"
+      />
     </button>
   );
 }
