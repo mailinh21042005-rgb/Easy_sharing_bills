@@ -36,11 +36,6 @@ interface FriendItem {
   avatar?: string | null;
 }
 
-interface StoredUser {
-  id: string;
-  ten: string;
-}
-
 interface GroupDetailProps {
   group: GroupItem;
   onClose: () => void;
@@ -59,30 +54,11 @@ export default function GroupDetail({
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [showAddMember, setShowAddMember] = useState(false);
-  const [storedUser, setStoredUser] = useState<StoredUser | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const currentUserId = storedUser?.id ?? null;
-
-  useEffect(() => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        const parsedUser: { id?: unknown; ten?: unknown } = JSON.parse(userStr);
-        const userId = parsedUser.id;
-        if (typeof userId === "string" || typeof userId === "number") {
-          setStoredUser({
-            id: String(userId),
-            ten: typeof parsedUser.ten === "string" ? parsedUser.ten : "",
-          });
-        } else {
-          setStoredUser(null);
-        }
-      } catch {
-        setStoredUser(null);
-      }
-    }
-  }, []);
+  const currentUserId = session?.user.id ? String(session.user.id) : null;
+  const currentUserName =
+    session?.user.ten?.trim() || session?.user.name?.trim() || "";
 
   // Cuộn xuống tin nhắn mới nhất
   useEffect(() => {
@@ -159,18 +135,18 @@ export default function GroupDetail({
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!message.trim() || !storedUser) return;
+    if (!message.trim() || !currentUserId || !session?.user) return;
 
     const socket = getSocket();
     socket.emit("sendMessage", {
       group_id: group.id,
-      user_id: storedUser.id,
+      user_id: currentUserId,
       message: message.trim(),
-      sender_name: storedUser.ten,
+      sender_name: currentUserName,
       avatar:
         session?.user.avatar ??
         session?.user.image ??
-        storedUser.ten.charAt(0).toUpperCase(),
+        currentUserName.charAt(0).toUpperCase(),
     });
     setMessage("");
   };
