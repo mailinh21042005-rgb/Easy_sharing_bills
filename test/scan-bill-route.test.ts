@@ -150,6 +150,49 @@ describe("POST /api/scan-bill", () => {
     expect(body.data.grandTotal).toBe(70000);
   });
 
+  it("giữ nguyên grandTotal trên hóa đơn khi hóa đơn có thuế hoặc phụ phí", async () => {
+    const mockGeminiResponse = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  items: [
+                    {
+                      name: "Cơm gà xối mỡ",
+                      quantity: 2,
+                      unitPrice: 50000,
+                      totalPrice: 100000,
+                    },
+                  ],
+                  grandTotal: 108000,
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => mockGeminiResponse,
+      })
+    );
+
+    const file = new File(["valid-image-bytes"], "receipt-with-tax.jpg", {
+      type: "image/jpeg",
+    });
+    const res = await POST(createUploadRequest(file));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.grandTotal).toBe(108000);
+  });
+
   it("trả về lỗi 502 khi Gemini API phản hồi lỗi", async () => {
     vi.stubGlobal(
       "fetch",

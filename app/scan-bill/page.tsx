@@ -8,13 +8,17 @@ import BillSplitCard from "@/components/scan-bill/BillSplitCard";
 import {
   BillAssignments,
   BillItem,
+  ExtraDiscount,
   ParsedBillData,
   Participant,
   calculateBillSplit,
+  calculateExtraDiscountAmount,
   compressImageFile,
   formatVND,
 } from "@/components/scan-bill/types";
 import { authClient } from "@/lib/auth-client";
+
+const DEFAULT_EXTRA_DISCOUNT: ExtraDiscount = { type: "amount", value: 0 };
 
 export default function ScanBillPage() {
   const { data: session } = authClient.useSession();
@@ -26,6 +30,9 @@ export default function ScanBillPage() {
     items: [],
     grandTotal: 0,
   });
+  const [extraDiscount, setExtraDiscount] = useState<ExtraDiscount>(
+    DEFAULT_EXTRA_DISCOUNT
+  );
   const [error, setError] = useState("");
 
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -67,6 +74,16 @@ export default function ScanBillPage() {
     };
   }, []);
 
+  const extraDiscountAmount = useMemo(
+    () => calculateExtraDiscountAmount(parsedData.grandTotal, extraDiscount),
+    [parsedData.grandTotal, extraDiscount]
+  );
+
+  const finalTotal = useMemo(
+    () => Math.max(0, parsedData.grandTotal - extraDiscountAmount),
+    [parsedData.grandTotal, extraDiscountAmount]
+  );
+
   const loadFile = (file?: File | null) => {
     if (isScanning || !file) return;
     if (!file.type.startsWith("image/")) {
@@ -82,6 +99,7 @@ export default function ScanBillPage() {
     setImagePreview(URL.createObjectURL(file));
     setSelectedFile(file);
     setParsedData({ items: [], grandTotal: 0 });
+    setExtraDiscount(DEFAULT_EXTRA_DISCOUNT);
     setAssignments({});
     setStep("preview");
   };
@@ -129,6 +147,7 @@ export default function ScanBillPage() {
         ),
         grandTotal: Number(result.data.grandTotal) || 0,
       });
+      setExtraDiscount(DEFAULT_EXTRA_DISCOUNT);
       setAssignments({});
       setStep("result");
     } catch (err) {
@@ -155,6 +174,7 @@ export default function ScanBillPage() {
     setImagePreview(null);
     setSelectedFile(null);
     setParsedData({ items: [], grandTotal: 0 });
+    setExtraDiscount(DEFAULT_EXTRA_DISCOUNT);
     setAssignments({});
     setError("");
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -255,20 +275,21 @@ export default function ScanBillPage() {
     () =>
       calculateBillSplit(
         parsedData.items,
-        parsedData.grandTotal,
+        finalTotal,
         participants,
         assignments
       ),
-    [parsedData, participants, assignments]
+    [parsedData.items, finalTotal, participants, assignments]
   );
 
   return (
     <RequireAuth message="Vui lòng đăng nhập để sử dụng tính năng quét bill.">
       <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10">
+        {/* Header gọn 1 dòng đồng bộ Dashboard */}
         <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--primary)]">
-              Quét &amp; Chia Bill
+              ✦ Quét &amp; Chia Bill
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
               Quét hóa đơn, chia tiền gọn lẹ
@@ -278,9 +299,9 @@ export default function ScanBillPage() {
           <p className="text-xs font-medium text-[var(--text-muted)]">
             {step === "result" && parsedData.items.length > 0 ? (
               <>
-                Tổng hóa đơn:{" "}
+                Tổng thanh toán:{" "}
                 <span className="font-bold text-[var(--text)]">
-                  {formatVND(parsedData.grandTotal)}
+                  {formatVND(finalTotal)}
                 </span>{" "}
                 · {parsedData.items.length} món
               </>
@@ -299,6 +320,7 @@ export default function ScanBillPage() {
           </div>
         )}
 
+        {/* Input file ẩn cho thiết bị và camera — khóa khi đang quét */}
         <input
           ref={fileInputRef}
           type="file"
@@ -323,6 +345,7 @@ export default function ScanBillPage() {
           }}
         />
 
+        {/* BENTO GRID 12 CỘT */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <BillUploadCard
             step={step}
@@ -344,10 +367,14 @@ export default function ScanBillPage() {
           {step === "result" && (
             <BillSplitCard
               items={parsedData.items}
-              grandTotal={parsedData.grandTotal}
+              baseBillTotal={parsedData.grandTotal}
+              finalTotal={finalTotal}
+              extraDiscount={extraDiscount}
+              extraDiscountAmount={extraDiscountAmount}
               participants={participants}
               assignments={assignments}
               splitResult={splitResult}
+              onChangeExtraDiscount={setExtraDiscount}
               onAddParticipant={handleAddParticipant}
               onRemoveParticipant={handleRemoveParticipant}
               onToggleCheck={toggleCheck}
