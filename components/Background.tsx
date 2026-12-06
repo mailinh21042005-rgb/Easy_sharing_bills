@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { getTheme, getServerTheme, subscribeTheme } from "@/lib/theme";
 
 interface Vec3 {
   x: number;
@@ -114,24 +115,10 @@ function rotatePoint(p: Vec3, rx: number, ry: number, rz: number): Vec3 {
 
 export default function Background() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDark, setIsDark] = useState(false);
+  const isDark = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
 
-  // Theo dõi chế độ Sáng/Tối
-  useEffect(() => {
-    const checkDark = () =>
-      setIsDark(document.documentElement.classList.contains("dark"));
-    checkDark();
-
-    const observer = new MutationObserver(checkDark);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
+  // Render the first frame of the new theme before the page snapshot is taken.
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
