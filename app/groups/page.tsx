@@ -11,13 +11,13 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 export default function MyGroupsPage() {
   const { data: session, isPending: isSessionPending } = authClient.useSession();
-  const currentUserId = session?.user?.id ?? null;
 
   const [groups, setGroups] = useState<GroupItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<GroupItem | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const currentUserId = session?.user.id ? String(session.user.id) : null;
 
   // Nhận thông báo tin nhắn mới từ nhóm qua Socket
   useEffect(() => {

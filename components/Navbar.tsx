@@ -67,8 +67,6 @@ export default function Navbar() {
         setLogoutError(error.message || "Không thể đăng xuất.");
         return;
       }
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
       setIsDropdownOpen(false);
       router.push("/login");
     } catch {

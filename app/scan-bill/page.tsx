@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import RequireAuth from "@/components/RequireAuth";
+import { authClient } from "@/lib/auth-client";
 import BillUploadCard from "@/components/scan-bill/BillUploadCard";
 import ScanGuideCard from "@/components/scan-bill/ScanGuideCard";
 import BillSplitCard from "@/components/scan-bill/BillSplitCard";
@@ -16,6 +17,7 @@ import {
 } from "@/components/scan-bill/types";
 
 export default function ScanBillPage() {
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
   const [step, setStep] = useState<"idle" | "preview" | "scanning" | "result">("idle");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -34,24 +36,19 @@ export default function ScanBillPage() {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const isScanning = step === "scanning";
+  const currentUserId = session?.user.id ? String(session.user.id) : null;
+  const currentUserName =
+    session?.user.ten?.trim() || session?.user.name?.trim() || "";
 
   useEffect(() => {
-    try {
-      const userStr = localStorage.getItem("user");
-      const user = userStr ? JSON.parse(userStr) : null;
-      const displayName = user?.ten?.trim() || user?.name?.trim();
-      if (displayName) {
-        setParticipants([
-          {
-            id: user?.id ? String(user.id) : "member-1",
-            name: displayName,
-          },
-        ]);
-      }
-    } catch {
-      // Bỏ qua nếu dữ liệu localStorage không hợp lệ
+    if (isSessionPending) return;
+
+    if (currentUserId && currentUserName) {
+      setParticipants([{ id: currentUserId, name: currentUserName }]);
+    } else {
+      setParticipants([]);
     }
-  }, []);
+  }, [currentUserId, currentUserName, isSessionPending]);
 
   useEffect(() => {
     return () => {
