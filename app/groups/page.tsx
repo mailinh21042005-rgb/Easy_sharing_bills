@@ -4,36 +4,19 @@ import { useState, useEffect, useCallback } from "react";
 import GroupCard from "@/components/GroupCard";
 import ManageGroup from "@/components/ManageGroup";
 import GroupDetail, { GroupItem } from "@/components/GroupDetail";
+import { authClient } from "@/lib/auth-client";
 import { getSocket } from "@/lib/socket";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 export default function MyGroupsPage() {
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
   const [groups, setGroups] = useState<GroupItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<GroupItem | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
-
-  useEffect(() => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        const storedUser: { id?: unknown } = JSON.parse(userStr);
-        const userId = storedUser.id;
-        setCurrentUserId(
-          typeof userId === "string" || typeof userId === "number"
-            ? String(userId)
-            : null,
-        );
-      } catch {
-        setCurrentUserId(null);
-      }
-    }
-    setAuthChecked(true);
-  }, []);
+  const currentUserId = session?.user.id ? String(session.user.id) : null;
 
   // Nhận thông báo tin nhắn mới từ nhóm qua Socket
   useEffect(() => {
@@ -77,10 +60,8 @@ export default function MyGroupsPage() {
   }, [currentUserId]);
 
   useEffect(() => {
-    if (authChecked) {
-      fetchMyGroups();
-    }
-  }, [authChecked, fetchMyGroups, refreshTrigger]);
+    if (!isSessionPending) fetchMyGroups();
+  }, [isSessionPending, fetchMyGroups, refreshTrigger]);
 
   const handleGroupUpdated = () => {
     setRefreshTrigger((prev) => prev + 1);
@@ -110,7 +91,7 @@ export default function MyGroupsPage() {
     window.dispatchEvent(new Event("clearNavbarNotif"));
   };
 
-  if (!authChecked) {
+  if (isSessionPending) {
     return (
       <main className="mx-auto max-w-7xl px-6 py-20 text-center text-[var(--text-muted)] lg:px-10">
         Đang kiểm tra đăng nhập...
