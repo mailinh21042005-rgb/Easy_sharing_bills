@@ -1,4 +1,6 @@
+import { headers } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 
 interface ParsedBillItem {
   name: string;
@@ -27,6 +29,17 @@ const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." },
+        { status: 401 }
+      );
+    }
+
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
