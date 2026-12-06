@@ -17,7 +17,6 @@ import {
   compressImageFile,
   formatVND,
 } from "@/components/scan-bill/types";
-import { authClient } from "@/lib/auth-client";
 
 const DEFAULT_EXTRA_DISCOUNT: ExtraDiscount = { type: "amount", value: 0 };
 
