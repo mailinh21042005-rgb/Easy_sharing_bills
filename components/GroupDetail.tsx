@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Send, Settings } from "pulsoicon-react";
 import { getSocket } from "@/lib/socket";
 import { authClient } from "@/lib/auth-client";
 import ChatBubble, { ChatMessageItem } from "./ChatBubble";
@@ -11,9 +12,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 export interface GroupItem {
   id: number;
   name: string;
-  members?: Array<
-    string | { name?: string; avatar?: string | null }
-  >;
+  members?: Array<string | { name?: string; avatar?: string | null }>;
   transaction_count?: number;
   total_amount?: number;
   hasUnread?: boolean;
@@ -36,11 +35,6 @@ interface FriendItem {
   avatar?: string | null;
 }
 
-interface StoredUser {
-  id: string;
-  ten: string;
-}
-
 interface GroupDetailProps {
   group: GroupItem;
   onClose: () => void;
@@ -53,43 +47,25 @@ export default function GroupDetail({
   onGroupUpdated,
 }: GroupDetailProps) {
   const { data: session } = authClient.useSession();
+  const currentUserId = session?.user?.id ? String(session.user.id) : null;
+  const currentUserName = session?.user?.ten || session?.user?.name || "";
+  const currentUserAvatar =
+    session?.user?.avatar ??
+    session?.user?.image ??
+    (currentUserName ? currentUserName.charAt(0).toUpperCase() : "U");
+
   const [viewMode, setViewMode] = useState<"chat" | "settings">("chat");
   const [message, setMessage] = useState("");
   const [chatHistory, setChatHistory] = useState<ChatMessageItem[]>([]);
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [showAddMember, setShowAddMember] = useState(false);
-  const [storedUser, setStoredUser] = useState<StoredUser | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const currentUserId = storedUser?.id ?? null;
-
-  useEffect(() => {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        const parsedUser: { id?: unknown; ten?: unknown } = JSON.parse(userStr);
-        const userId = parsedUser.id;
-        if (typeof userId === "string" || typeof userId === "number") {
-          setStoredUser({
-            id: String(userId),
-            ten: typeof parsedUser.ten === "string" ? parsedUser.ten : "",
-          });
-        } else {
-          setStoredUser(null);
-        }
-      } catch {
-        setStoredUser(null);
-      }
-    }
-  }, []);
-
-  // Cuộn xuống tin nhắn mới nhất
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatHistory, viewMode]);
 
-  // Thiết lập Socket và kéo tin nhắn cũ
   useEffect(() => {
     if (!currentUserId || !group.id) return;
 
@@ -102,12 +78,12 @@ export default function GroupDetail({
         setChatHistory(
           Array.isArray(data)
             ? data.map((msg) => ({ ...msg, user_id: String(msg.user_id) }))
-            : [],
+            : []
         );
       })
       .catch((err) => console.error(err));
 
-    const handleNewMessage = (newMsg: ChatMessageItem) => {
+    const handleNewMessage = (newMsg: ApiChatMessageItem) => {
       if (newMsg.group_id === group.id) {
         setChatHistory((prev) => [
           ...prev,
@@ -122,27 +98,32 @@ export default function GroupDetail({
     };
   }, [group.id, currentUserId]);
 
-  // Load thành viên và bạn bè khi mở tab Quản lý
   useEffect(() => {
     const fetchData = async () => {
       if (!currentUserId || viewMode !== "settings") return;
       try {
-        const friendsRes = await fetch(`${API_BASE}/api/friends/${currentUserId}`);
+        const friendsRes = await fetch(
+          `${API_BASE}/api/friends/${currentUserId}`
+        );
         if (friendsRes.ok) {
-          const friendData: Array<Omit<FriendItem, "id"> & { id: string | number }> =
-            await friendsRes.json();
-          setFriends(friendData.map((friend) => ({
-            ...friend,
-            id: String(friend.id),
-          })));
+          const friendData: Array<
+            Omit<FriendItem, "id"> & { id: string | number }
+          > = await friendsRes.json();
+          setFriends(
+            friendData.map((friend) => ({
+              ...friend,
+              id: String(friend.id),
+            }))
+          );
         }
 
         const membersRes = await fetch(
           `${API_BASE}/api/groups/${group.id}/members`
         );
         if (membersRes.ok) {
-          const membersData: Array<Omit<MemberItem, "id"> & { id: string | number }> =
-            await membersRes.json();
+          const membersData: Array<
+            Omit<MemberItem, "id"> & { id: string | number }
+          > = await membersRes.json();
           const formatted: MemberItem[] = membersData.map((member) => ({
             ...member,
             id: String(member.id),
@@ -159,18 +140,15 @@ export default function GroupDetail({
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!message.trim() || !storedUser) return;
+    if (!message.trim() || !currentUserId) return;
 
     const socket = getSocket();
     socket.emit("sendMessage", {
       group_id: group.id,
-      user_id: storedUser.id,
+      user_id: currentUserId,
       message: message.trim(),
-      sender_name: storedUser.ten,
-      avatar:
-        session?.user.avatar ??
-        session?.user.image ??
-        storedUser.ten.charAt(0).toUpperCase(),
+      sender_name: currentUserName,
+      avatar: currentUserAvatar,
     });
     setMessage("");
   };
@@ -211,9 +189,8 @@ export default function GroupDetail({
   };
 
   const isAdmin =
-    members
-      .find((m) => m.id === currentUserId)
-      ?.role?.toLowerCase() === "admin";
+    members.find((m) => m.id === currentUserId)?.role?.toLowerCase() ===
+    "admin";
 
   const handleDeleteGroup = async () => {
     if (!isAdmin) {
@@ -241,10 +218,14 @@ export default function GroupDetail({
     }
   };
 
+  const availableFriends = friends.filter(
+    (friend) => !members.some((m) => m.id === friend.id)
+  );
+
   return (
     <div className="flex h-[80vh] flex-col overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[var(--border)] pb-4 mb-2">
+      <div className="mb-2 flex items-center justify-between border-b border-[var(--border)] pb-4">
         <div>
           <h2 className="text-xl font-bold text-[var(--text)]">{group.name}</h2>
           <p className="text-xs text-[var(--text-muted)]">
@@ -253,12 +234,23 @@ export default function GroupDetail({
         </div>
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={() =>
               setViewMode(viewMode === "chat" ? "settings" : "chat")
             }
-            className="rounded-lg bg-[var(--surface-soft)] px-3 py-1.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--border)]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-soft)] px-3 py-1.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--border)]"
           >
-            {viewMode === "chat" ? "⚙️ Quản lý" : "💬 Chat"}
+            {viewMode === "chat" ? (
+              <>
+                <Settings size={15} />
+                <span>Quản lý</span>
+              </>
+            ) : (
+              <>
+                <MessageCircle size={15} />
+                <span>Chat</span>
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -266,9 +258,9 @@ export default function GroupDetail({
       {/* Màn hình chat */}
       {viewMode === "chat" && (
         <>
-          <div className="flex-1 overflow-y-auto p-2 sm:p-4 space-y-4 bg-[var(--background)] rounded-xl mt-2">
+          <div className="mt-2 flex-1 space-y-4 overflow-y-auto rounded-xl bg-[var(--background)] p-2 sm:p-4">
             {chatHistory.length === 0 && (
-              <p className="text-center text-sm text-[var(--text-muted)] mt-4">
+              <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
                 Chưa có tin nhắn nào. Bắt đầu trò chuyện!
               </p>
             )}
@@ -277,7 +269,7 @@ export default function GroupDetail({
               <ChatBubble
                 key={msg.id || index}
                 message={msg}
-                isMe={msg.user_id === currentUserId}
+                isMe={String(msg.user_id) === currentUserId}
               />
             ))}
             <div ref={messagesEndRef} />
@@ -292,13 +284,14 @@ export default function GroupDetail({
               placeholder="Nhập tin nhắn..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              className="flex-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text)] focus:border-[var(--primary)] outline-none transition shadow-sm"
+              className="flex-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text)] shadow-sm outline-none transition focus:border-[var(--primary)]"
             />
             <button
               type="submit"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--primary-text)] hover:opacity-80 shadow-md transition"
+              aria-label="Gửi tin nhắn"
+              className="flex h-10 w-10 items-center justify-center rounded-full [background:var(--button-primary)] text-[var(--button-primary-text)] shadow-md transition hover:opacity-85"
             >
-              ➤
+              <Send size={17} />
             </button>
           </form>
         </>
@@ -306,13 +299,14 @@ export default function GroupDetail({
 
       {/* Màn hình quản lý nhóm */}
       {viewMode === "settings" && (
-        <div className="flex-1 overflow-y-auto space-y-6 py-2">
-          <div className="rounded-2xl bg-[var(--surface-soft)] p-4 border border-[var(--border)]">
-            <div className="flex justify-between items-center mb-3">
+        <div className="flex-1 space-y-6 overflow-y-auto py-2">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4">
+            <div className="mb-3 flex items-center justify-between">
               <h3 className="font-semibold text-[var(--text)]">
                 Thành viên ({members.length})
               </h3>
               <button
+                type="button"
                 onClick={() => setShowAddMember(!showAddMember)}
                 className="text-sm text-[var(--primary)]"
               >
@@ -322,12 +316,12 @@ export default function GroupDetail({
 
             {showAddMember && (
               <div className="mb-4 space-y-2 border-b border-[var(--border)] pb-4">
-                {friends.length === 0 ? (
+                {availableFriends.length === 0 ? (
                   <p className="text-xs text-[var(--text-muted)]">
-                    Chưa có bạn bè để thêm.
+                    Không còn bạn bè nào chưa vào nhóm.
                   </p>
                 ) : (
-                  friends.map((friend) => (
+                  availableFriends.map((friend) => (
                     <div
                       key={friend.id}
                       className="flex items-center justify-between gap-3"
@@ -343,8 +337,9 @@ export default function GroupDetail({
                         </span>
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleAddMember(friend)}
-                        className="text-xs bg-[var(--primary-soft)] text-[var(--primary)] px-3 py-1 rounded transition hover:opacity-80"
+                        className="rounded bg-[var(--primary-soft)] px-3 py-1 text-xs text-[var(--primary)] transition hover:opacity-80"
                       >
                         Thêm
                       </button>
@@ -371,6 +366,7 @@ export default function GroupDetail({
                     </div>
                     {!memberIsAdmin && isAdmin && (
                       <button
+                        type="button"
                         onClick={() => handleRemoveMember(m.id, m.name)}
                         className="text-xs text-[var(--danger)] hover:underline"
                       >
@@ -385,8 +381,9 @@ export default function GroupDetail({
 
           {isAdmin && (
             <button
+              type="button"
               onClick={handleDeleteGroup}
-              className="w-full rounded-xl border border-[var(--danger)] py-3 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-soft)] transition"
+              className="w-full rounded-xl border border-[var(--danger)] py-3 text-sm font-semibold text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
             >
               Giải tán nhóm
             </button>

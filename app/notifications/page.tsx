@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell } from "pulsoicon-react";
 import RequireAuth from "@/components/RequireAuth";
 import UserAvatar from "@/components/UserAvatar";
+import { authClient } from "@/lib/auth-client";
 
 interface FriendRequest {
   sender_id: string;
@@ -14,39 +15,28 @@ interface FriendRequest {
 }
 
 export default function NotificationsPage() {
+  const { data: session, isPending: isSessionPending } = authClient.useSession();
   const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const currentUserId = session?.user.id ? String(session.user.id) : null;
 
   useEffect(() => {
+    if (isSessionPending) return;
+
+    if (!currentUserId) {
+      setRequests([]);
+      setIsLoading(false);
+      return;
+    }
+
     let isMounted = true;
 
     const loadNotifications = async () => {
-      const userStr = localStorage.getItem("user");
-      let userId: string | null = null;
-
-      if (userStr) {
-        try {
-          const storedUser: { id?: unknown } = JSON.parse(userStr);
-          const storedId = storedUser.id;
-          if (typeof storedId === "string" || typeof storedId === "number") {
-            userId = String(storedId);
-          }
-        } catch {
-          userId = null;
-        }
-      }
-
-      if (!userId) {
-        if (isMounted) setIsLoading(false);
-        return;
-      }
-
-      if (isMounted) setCurrentUserId(userId);
+      setIsLoading(true);
 
       try {
-        const res = await fetch(`/api/notifications/${userId}`);
+        const res = await fetch(`/api/notifications/${currentUserId}`);
         if (res.ok) {
           const data: Array<
             Omit<FriendRequest, "sender_id"> & { sender_id: string | number }
@@ -73,7 +63,7 @@ export default function NotificationsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [currentUserId, isSessionPending]);
 
   const handleRespond = async (
     senderId: string,
