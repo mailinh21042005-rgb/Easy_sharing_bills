@@ -15,6 +15,10 @@ vi.mock("@/lib/auth", () => ({
   },
 }));
 
+vi.mock("@/lib/dal", () => ({
+  requireUser: vi.fn(),
+}));
+
 import { POST } from "../app/api/scan-bill/route";
 
 function createUploadRequest(file?: File): NextRequest {
