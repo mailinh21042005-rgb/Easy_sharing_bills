@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   Check,
@@ -13,6 +14,7 @@ import {
   Wallet,
   X,
 } from "pulsoicon-react";
+import { authClient } from "@/lib/auth-client";
 import {
   BillAssignments,
   BillItem,
@@ -60,14 +62,32 @@ export default function BillSplitCard({
   onAddItem,
   onDeleteItem,
 }: BillSplitCardProps) {
+  const { data: session } = authClient.useSession();
+  const isLoggedIn = Boolean(session?.user);
+
   const [memberInput, setMemberInput] = useState("");
   const [copied, setCopied] = useState(false);
+
+  // State cho nút lưu hóa đơn vào database & chống bấm lưu trùng
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [lastSavedKey, setLastSavedKey] = useState<string | null>(null);
 
   // State cho form thêm sản phẩm mới vào bill
   const [showAddItemForm, setShowAddItemForm] = useState(false);
   const [newItemName, setNewItemName] = useState("");
   const [newItemQty, setNewItemQty] = useState("1");
   const [newItemPrice, setNewItemPrice] = useState("");
+
+  const currentBillKey = JSON.stringify({
+    finalTotal,
+    extraDiscount,
+    items: items.map((i) => ({ id: i.id, totalPrice: i.totalPrice })),
+    participants: participants.map((p) => ({ id: p.id, name: p.name })),
+    assignments,
+  });
+  const hasSaved = lastSavedKey === currentBillKey;
 
   const handleSubmitMember = (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,6 +172,56 @@ export default function BillSplitCard({
     navigator.clipboard.writeText(lines.join("\n"));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleSaveToChart = async () => {
+    if (finalTotal <= 0 || isSaving || hasSaved) return;
+
+    setIsSaving(true);
+    setSaveError("");
+    setSavedNotice("");
+
+    const firstItemName = items[0]?.name || "Hóa đơn chia tiền";
+    const title =
+      items.length > 1
+        ? `${firstItemName} (+${items.length - 1} món)`
+        : firstItemName;
+
+    try {
+      const res = await fetch("/api/bills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          itemsSum: splitResult.itemsSum,
+          grandTotal: finalTotal,
+          items,
+          participants: splitResult.summaryList.map((p) => ({
+            id: p.id,
+            name: p.name,
+            finalTotal: p.finalTotal,
+          })),
+          assignments,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Không thể lưu hóa đơn.");
+      }
+
+      setLastSavedKey(currentBillKey);
+      setSavedNotice(
+        `Đã lưu hóa đơn (${formatVND(data.amount)}) vào database và biểu đồ trang chủ.`
+      );
+      setTimeout(() => setSavedNotice(""), 3500);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : "Lỗi kết nối khi lưu hóa đơn."
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -521,21 +591,68 @@ export default function BillSplitCard({
           {/* CỘT PHẢI: Giảm giá ngoài lề + Tổng kết từng người */}
           <div className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-5 lg:col-span-5">
             <div>
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold uppercase tracking-wider text-[var(--text)]">
                   3. Kết quả từng người
                 </h3>
-                {participants.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleCopyResult}
-                    className="inline-flex items-center gap-1.5 rounded-full [background:var(--button-primary)] px-3.5 py-1.5 text-xs font-bold text-[var(--button-primary-text)] transition hover:opacity-95"
-                  >
-                    {copied ? <Check size={14} /> : <Copy size={14} />}
-                    <span>{copied ? "Đã copy" : "Copy kết quả"}</span>
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {isLoggedIn ? (
+                    <button
+                      type="button"
+                      onClick={handleSaveToChart}
+                      disabled={finalTotal <= 0 || isSaving || hasSaved}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--primary)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
+                    >
+                      {hasSaved || savedNotice ? (
+                        <Check size={14} />
+                      ) : (
+                        <Wallet size={14} />
+                      )}
+                      <span>
+                        {isSaving
+                          ? "Đang lưu..."
+                          : hasSaved
+                            ? "Đã lưu"
+                            : "Lưu chi tiêu"}
+                      </span>
+                    </button>
+                  ) : (
+                    <Link
+                      href="/login"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--primary)] transition hover:border-[var(--border-strong)]"
+                    >
+                      <Wallet size={14} />
+                      <span>Đăng nhập để lưu</span>
+                    </Link>
+                  )}
+
+                  {participants.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleCopyResult}
+                      className="inline-flex items-center gap-1.5 rounded-full [background:var(--button-primary)] px-3.5 py-1.5 text-xs font-bold text-[var(--button-primary-text)] transition hover:opacity-95"
+                    >
+                      {copied ? <Check size={14} /> : <Copy size={14} />}
+                      <span>{copied ? "Đã copy" : "Copy kết quả"}</span>
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {savedNotice && (
+                <p className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--success-soft)] px-3.5 py-2 text-xs font-medium text-[var(--success)]">
+                  {savedNotice}
+                </p>
+              )}
+
+              {saveError && (
+                <p
+                  role="alert"
+                  className="mb-3 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] px-3.5 py-2 text-xs font-medium text-[var(--danger)]"
+                >
+                  {saveError}
+                </p>
+              )}
 
               {/* Khung nhập giảm giá ngoài lề (không có trên bill) */}
               <div className="mb-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
