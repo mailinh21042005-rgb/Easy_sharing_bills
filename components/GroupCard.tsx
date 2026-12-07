@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import UserAvatar from "./UserAvatar";
 
-interface GroupMemberAvatar {
+export interface GroupMemberAvatar {
   name: string;
   avatar?: string | null;
 }
@@ -14,6 +14,19 @@ interface GroupCardProps {
   transactions: number;
   amount: string;
   members: GroupMemberAvatar[];
+}
+
+function toAvatarUrl(value?: string | null): string | null {
+  if (!value) return null;
+  if (
+    value.startsWith("http://") ||
+    value.startsWith("https://") ||
+    value.startsWith("/") ||
+    value.startsWith("data:")
+  ) {
+    return value;
+  }
+  return null;
 }
 
 export default function GroupCard({
@@ -42,7 +55,7 @@ export default function GroupCard({
           {members.slice(0, 4).map((member, idx) => (
             <UserAvatar
               key={idx}
-              src={member.avatar}
+              src={toAvatarUrl(member.avatar)}
               name={member.name}
               className="h-8 w-8 border-2 border-[var(--background)] text-xs"
             />

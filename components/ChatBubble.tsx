@@ -9,12 +9,25 @@ export interface ChatMessageItem {
   sender?: string;
   text: string;
   created_at?: string;
-  avatar?: string;
+  avatar?: string | null;
 }
 
 interface ChatBubbleProps {
   message: ChatMessageItem;
   isMe: boolean;
+}
+
+function toAvatarUrl(value?: string | null): string | null {
+  if (!value) return null;
+  if (
+    value.startsWith("http://") ||
+    value.startsWith("https://") ||
+    value.startsWith("/") ||
+    value.startsWith("data:")
+  ) {
+    return value;
+  }
+  return null;
 }
 
 export default function ChatBubble({ message, isMe }: ChatBubbleProps) {
@@ -30,15 +43,17 @@ export default function ChatBubble({ message, isMe }: ChatBubbleProps) {
   return (
     <div className={`flex w-full ${isMe ? "justify-end" : "justify-start"}`}>
       {!isMe && (
-        <UserAvatar
-          src={avatar}
-          name={sender}
-          className="mr-2 mt-auto mb-5 h-8 w-8 text-xs shadow-sm"
-        />
+        <div className="mb-5 mr-2 mt-auto shrink-0">
+          <UserAvatar
+            src={toAvatarUrl(avatar)}
+            name={sender || "U"}
+            className="h-8 w-8 text-xs shadow-sm"
+          />
+        </div>
       )}
 
       <div
-        className={`flex flex-col max-w-[75%] ${
+        className={`flex max-w-[75%] flex-col ${
           isMe ? "items-end" : "items-start"
         }`}
       >
@@ -51,8 +66,8 @@ export default function ChatBubble({ message, isMe }: ChatBubbleProps) {
         <div
           className={`px-4 py-2.5 text-sm shadow-sm ${
             isMe
-              ? "bg-[var(--primary)] text-[var(--primary-text)] rounded-2xl rounded-br-sm"
-              : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] rounded-2xl rounded-bl-sm"
+              ? "rounded-2xl rounded-br-sm [background:var(--button-primary)] text-[var(--button-primary-text)]"
+              : "rounded-2xl rounded-bl-sm border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
           }`}
         >
           {text}
