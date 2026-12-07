@@ -131,7 +131,7 @@ export default function WeatherWidget() {
 
       {/* Hàng 2: Nhiệt độ + Trạng thái thời tiết */}
       {isLoading ? (
-        <div className="h-12 animate-pulse rounded-2xl bg-[var(--surface-soft)]" />
+        <div className="h-[62px] animate-pulse rounded-2xl bg-[var(--surface-soft)]" />
       ) : (
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -151,12 +151,20 @@ export default function WeatherWidget() {
         </div>
       )}
 
-      {/* Hàng 3: Khung ảnh / GIF tự giãn đầy theo chiều cao cột */}
-      {displaySrc ? (
+      {/* Hàng 3: Video thời tiết tự giãn đầy theo chiều cao cột */}
+      {isLoading ? (
+        <div className="min-h-[180px] w-full flex-1 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)]" />
+      ) : displaySrc ? (
         <div className="relative min-h-[180px] w-full flex-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)]">
-          <img
+          <video
+            key={displaySrc}
             src={displaySrc}
-            alt={info.label}
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="metadata"
+            aria-label={info.label}
             onError={() =>
               setFailedSrcs((prev) => ({ ...prev, [displaySrc]: true }))
             }
@@ -167,7 +175,7 @@ export default function WeatherWidget() {
         <div className="flex min-h-[180px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 text-center">
           <Sparkles size={16} className="mb-1 text-[var(--primary)]" />
           <p className="text-[11px] font-medium text-[var(--text-muted)]">
-            Thêm ảnh vào{" "}
+            Thêm video vào{" "}
             <code className="text-[var(--primary)]">public{primarySrc}</code>
           </p>
         </div>
