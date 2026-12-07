@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Cloud, CloudRain, MapPin, RefreshCw, Sparkles, Sun } from "pulsoicon-react";
+import {
+  Cloud,
+  CloudRain,
+  MapPin,
+  RefreshCw,
+  Sparkles,
+  Sun,
+} from "pulsoicon-react";
 
 type WeatherType = "sunny" | "cloudy" | "rain";
 
@@ -102,7 +109,7 @@ export default function WeatherWidget() {
       : null;
 
   return (
-    <div className="hud-card flex h-full flex-col justify-between rounded-3xl p-5 sm:p-6">
+    <div className="hud-card flex h-full flex-col gap-4 rounded-3xl p-5 sm:p-6">
       {/* Hàng 1: Địa chỉ + nút định vị lại */}
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)]">
@@ -124,9 +131,9 @@ export default function WeatherWidget() {
 
       {/* Hàng 2: Nhiệt độ + Trạng thái thời tiết */}
       {isLoading ? (
-        <div className="my-3 h-12 animate-pulse rounded-2xl bg-[var(--surface-soft)]" />
+        <div className="h-12 animate-pulse rounded-2xl bg-[var(--surface-soft)]" />
       ) : (
-        <div className="my-3 flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-4">
           <div>
             <p className="text-4xl font-bold tracking-tight text-[var(--text)]">
               {weather?.temperature}°C
@@ -144,9 +151,9 @@ export default function WeatherWidget() {
         </div>
       )}
 
-      {/* Hàng 3: Khung ảnh / GIF động thay cho ô chữ gợi ý */}
+      {/* Hàng 3: Khung ảnh / GIF tự giãn đầy theo chiều cao cột */}
       {displaySrc ? (
-        <div className="relative h-24 w-full overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)]">
+        <div className="relative min-h-[180px] w-full flex-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)]">
           <img
             src={displaySrc}
             alt={info.label}
@@ -157,10 +164,11 @@ export default function WeatherWidget() {
           />
         </div>
       ) : (
-        <div className="flex h-24 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 text-center">
+        <div className="flex min-h-[180px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 text-center">
           <Sparkles size={16} className="mb-1 text-[var(--primary)]" />
           <p className="text-[11px] font-medium text-[var(--text-muted)]">
-            Thêm ảnh vào <code className="text-[var(--primary)]">public{primarySrc}</code>
+            Thêm ảnh vào{" "}
+            <code className="text-[var(--primary)]">public{primarySrc}</code>
           </p>
         </div>
       )}

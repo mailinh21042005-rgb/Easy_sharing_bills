@@ -79,11 +79,11 @@ export default function HomePage() {
   const greeting = getPersonalizedGreeting(userName, nowInfo.hour);
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-10 lg:px-10">
-      <div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* 1. Lời chào cá nhân hóa (8 cột) */}
-          <section className="hud-card flex flex-col justify-between rounded-3xl p-6 lg:col-span-8">
+    <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* CỘT TRÁI (7 cột): Lời chào gọn + Biểu đồ tổng chi */}
+        <div className="flex flex-col gap-5 lg:col-span-7">
+          <section className="hud-card flex flex-col justify-between rounded-3xl p-6">
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
@@ -132,25 +132,25 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* 2. Thời tiết hôm nay (4 cột) */}
-          <div className="lg:col-span-4">
+          <div className="flex-1">
+            <SpendingChart />
+          </div>
+        </div>
+
+        {/* CỘT PHẢI (5 cột): Thời tiết giãn dài xuống + Đếm ngược thu gọn */}
+        <div className="flex flex-col gap-5 lg:col-span-5">
+          <div className="flex-1">
             <WeatherWidget />
           </div>
 
-          {/* 3. Biểu đồ tổng chi (8 cột — chờ team Bill nối API) */}
-          <div className="lg:col-span-8">
-            <SpendingChart />
-          </div>
-
-          {/* 4. Đếm ngược ngày có lương (4 cột) */}
-          <div className="lg:col-span-4">
+          <div>
             <PaydayCountdown />
           </div>
+        </div>
 
-          {/* 5. Vòng quay Hôm nay ăn gì (12 cột) */}
-          <div className="lg:col-span-12">
-            <FoodWheel />
-          </div>
+        {/* HÀNG DƯỚI (12 cột): Vòng quay Ăn gì / Ai trả tiền */}
+        <div className="lg:col-span-12">
+          <FoodWheel />
         </div>
       </div>
     </main>
