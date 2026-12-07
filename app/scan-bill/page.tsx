@@ -21,7 +21,7 @@ import {
 const DEFAULT_EXTRA_DISCOUNT: ExtraDiscount = { type: "amount", value: 0 };
 
 export default function ScanBillPage() {
-  const { data: session, isPending: isSessionPending } = authClient.useSession();
+  const { data: session } = authClient.useSession();
   const [step, setStep] = useState<"idle" | "preview" | "scanning" | "result">("idle");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -44,9 +44,6 @@ export default function ScanBillPage() {
   const hasSeededUserRef = useRef(false);
 
   const isScanning = step === "scanning";
-  const currentUserId = session?.user.id ? String(session.user.id) : null;
-  const currentUserName =
-    session?.user.ten?.trim() || session?.user.name?.trim() || "";
 
   // Tự động thêm người dùng đang đăng nhập vào danh sách chia bill
   useEffect(() => {

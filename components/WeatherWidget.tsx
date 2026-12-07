@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import {
   Cloud,
   CloudRain,
@@ -154,13 +155,16 @@ export default function WeatherWidget() {
       {/* Hàng 3: Khung ảnh / GIF tự giãn đầy theo chiều cao cột */}
       {displaySrc ? (
         <div className="relative min-h-[180px] w-full flex-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)]">
-          <img
+          <Image
             src={displaySrc}
             alt={info.label}
+            fill
+            sizes="(max-width: 768px) 100vw, 400px"
+            unoptimized
             onError={() =>
               setFailedSrcs((prev) => ({ ...prev, [displaySrc]: true }))
             }
-            className="h-full w-full object-cover"
+            className="object-cover"
           />
         </div>
       ) : (
