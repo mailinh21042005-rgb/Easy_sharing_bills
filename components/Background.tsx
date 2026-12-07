@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { getTheme, getServerTheme, subscribeTheme } from "@/lib/theme";
 
 interface Vec3 {
   x: number;
@@ -154,24 +155,13 @@ function rotatePoint(p: Vec3, rx: number, ry: number, rz: number): Vec3 {
 
 export default function Background() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDark, setIsDark] = useState(false);
+  const isDark = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
 
-  // Theo dõi chế độ Sáng/Tối
-  useEffect(() => {
-    const checkDark = () =>
-      setIsDark(document.documentElement.classList.contains("dark"));
-    checkDark();
-
-    const observer = new MutationObserver(checkDark);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
+  // Render the first frame of the new theme before the page snapshot is taken.
+  useLayoutEffect(() => {
+    // During hydration the server snapshot may still report light mode.
+    // Wait for the external store to match the already initialized root.
+    if (isDark !== getTheme()) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -552,29 +542,27 @@ export default function Background() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
-      {/* Lớp hào quang nền giữ nguyên */}
-      {isDark ? (
-        <>
-          <div className="absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-[#f5c84c]/10 blur-[130px]" />
-          <div className="absolute -bottom-40 -right-32 h-[480px] w-[480px] rounded-full bg-[#f5c84c]/12 blur-[150px]" />
-          <div className="absolute left-1/2 top-1/3 h-[300px] w-[300px] -translate-x-1/2 rounded-full bg-white/5 blur-[120px]" />
-          <div
-            className="absolute inset-0"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(245, 200, 76, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(245, 200, 76, 0.04) 1px, transparent 1px)",
-              backgroundSize: "64px 64px",
-            }}
-          />
-        </>
-      ) : (
-        <>
-          <div className="absolute left-1/2 top-1/2 h-[580px] w-[580px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 blur-[120px]" />
-          <div className="absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full bg-[#f9a8d4]/15 blur-[130px]" />
-          <div className="absolute -right-24 top-[5%] h-[500px] w-[500px] rounded-full bg-[#93c5fd]/15 blur-[130px]" />
-          <div className="absolute -bottom-32 left-[20%] h-[540px] w-[540px] rounded-full bg-[#c4b5fd]/15 blur-[140px]" />
-        </>
-      )}
+      {/* Lớp hào quang nền */}
+      <div className="hidden dark:block">
+        <div className="absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-[#f5c84c]/10 blur-[130px]" />
+        <div className="absolute -bottom-40 -right-32 h-[480px] w-[480px] rounded-full bg-[#f5c84c]/12 blur-[150px]" />
+        <div className="absolute left-1/2 top-1/3 h-[300px] w-[300px] -translate-x-1/2 rounded-full bg-white/5 blur-[120px]" />
+        {/* Lưới kỹ thuật siêu mảnh làm nền cho khối 3D */}
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(245, 200, 76, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(245, 200, 76, 0.04) 1px, transparent 1px)",
+            backgroundSize: "64px 64px",
+          }}
+        />
+      </div>
+      <div className="dark:hidden">
+        <div className="absolute left-1/2 top-1/2 h-[580px] w-[580px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 blur-[120px]" />
+        <div className="absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full bg-[#f9a8d4]/15 blur-[130px]" />
+        <div className="absolute -right-24 top-[5%] h-[500px] w-[500px] rounded-full bg-[#93c5fd]/15 blur-[130px]" />
+        <div className="absolute -bottom-32 left-[20%] h-[540px] w-[540px] rounded-full bg-[#c4b5fd]/15 blur-[140px]" />
+      </div>
 
       {/* Canvas hiệu ứng động */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
