@@ -19,12 +19,12 @@ interface WeatherData {
 }
 
 const WEATHER_MEDIA: Record<WeatherType, string> = {
-  sunny: "/weather/sunny.gif",
-  cloudy: "/weather/cloudy.gif",
-  rain: "/weather/rain.gif",
+  sunny: "/weather/sunny.mp4",
+  cloudy: "/weather/cloudy.mp4",
+  rain: "/weather/rain.mp4",
 };
 
-const FALLBACK_MEDIA = "/weather/default.gif";
+const FALLBACK_MEDIA = "/weather/default.mp4";
 
 function getWeatherInfo(code: number): {
   label: string;
