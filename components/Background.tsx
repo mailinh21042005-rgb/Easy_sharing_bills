@@ -32,8 +32,27 @@ interface Ripple {
   y: number;
   radius: number;
   maxRadius: number;
+  speed: number;
   alpha: number;
   color: string;
+  lineWidth: number;
+}
+
+interface SoapBubble {
+  x: number;
+  y: number;
+  r: number;
+  vy: number;
+  phase: number;
+  phaseSpeed: number;
+  sway: number;
+  pushX: number;
+  pushY: number;
+  hueAngle: number;
+  hueSpeed: number;
+  tintA: string;
+  tintB: string;
+  alpha: number;
 }
 
 // Tạo các mẫu hình khối 3D cơ bản (Bát diện kim cương, Lập phương, Tứ diện)
@@ -52,9 +71,18 @@ function createGeometry(type: "octahedron" | "cube" | "tetrahedron"): {
         { x: 0, y: 0, z: -1 },
       ],
       edges: [
-        [0, 2], [0, 3], [0, 4], [0, 5],
-        [1, 2], [1, 3], [1, 4], [1, 5],
-        [2, 4], [4, 3], [3, 5], [5, 2],
+        [0, 2],
+        [0, 3],
+        [0, 4],
+        [0, 5],
+        [1, 2],
+        [1, 3],
+        [1, 4],
+        [1, 5],
+        [2, 4],
+        [4, 3],
+        [3, 5],
+        [5, 2],
       ],
     };
   }
@@ -72,14 +100,22 @@ function createGeometry(type: "octahedron" | "cube" | "tetrahedron"): {
         { x: -0.8, y: 0.8, z: 0.8 },
       ],
       edges: [
-        [0, 1], [1, 2], [2, 3], [3, 0],
-        [4, 5], [5, 6], [6, 7], [7, 4],
-        [0, 4], [1, 5], [2, 6], [3, 7],
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 0],
+        [4, 5],
+        [5, 6],
+        [6, 7],
+        [7, 4],
+        [0, 4],
+        [1, 5],
+        [2, 6],
+        [3, 7],
       ],
     };
   }
 
-  // tetrahedron
   return {
     vertices: [
       { x: 0, y: 1.1, z: 0 },
@@ -88,8 +124,12 @@ function createGeometry(type: "octahedron" | "cube" | "tetrahedron"): {
       { x: 0, y: -0.7, z: -1 },
     ],
     edges: [
-      [0, 1], [0, 2], [0, 3],
-      [1, 2], [2, 3], [3, 1],
+      [0, 1],
+      [0, 2],
+      [0, 3],
+      [1, 2],
+      [2, 3],
+      [3, 1],
     ],
   };
 }
@@ -153,9 +193,17 @@ export default function Background() {
     };
     setupCanvas();
 
-    const mouse = { x: -9999, y: -9999, targetX: 0, targetY: 0, smoothX: 0, smoothY: 0 };
+    const mouse = {
+      x: -9999,
+      y: -9999,
+      targetX: 0,
+      targetY: 0,
+      smoothX: 0,
+      smoothY: 0,
+    };
+
     const ripples: Ripple[] = [];
-    const pastelPalette = ["#f472b6", "#60a5fa", "#8b5cf6"];
+    const pastelPalette = ["#f472b6", "#60a5fa", "#a78bfa", "#38bdf8"];
 
     const handleMouseMove = (e: MouseEvent) => {
       mouse.x = e.clientX;
@@ -171,16 +219,33 @@ export default function Background() {
       mouse.targetY = 0;
     };
 
+    // Hiệu ứng click chuột loang nước (2 vòng sóng đồng tâm mượt)
     const handleClick = (e: MouseEvent) => {
       if (!isDark) {
-        ripples.push({
-          x: e.clientX,
-          y: e.clientY,
-          radius: 8,
-          maxRadius: 240,
-          alpha: 0.65,
-          color: pastelPalette[Math.floor(Math.random() * pastelPalette.length)],
-        });
+        const color =
+          pastelPalette[Math.floor(Math.random() * pastelPalette.length)];
+        ripples.push(
+          {
+            x: e.clientX,
+            y: e.clientY,
+            radius: 6,
+            maxRadius: 220,
+            speed: 3.4,
+            alpha: 0.42,
+            color,
+            lineWidth: 1.6,
+          },
+          {
+            x: e.clientX,
+            y: e.clientY,
+            radius: 2,
+            maxRadius: 155,
+            speed: 2.3,
+            alpha: 0.28,
+            color: "#93c5fd",
+            lineWidth: 1.1,
+          }
+        );
       }
     };
 
@@ -189,40 +254,143 @@ export default function Background() {
     window.addEventListener("mouseleave", handleMouseLeave);
     window.addEventListener("click", handleClick);
 
-    // ===== KHỞI TẠO HÌNH KHỐI 3D CHO DARK MODE =====
+    // ===== 1. KHỞI TẠO HÌNH KHỐI 3D CHO DARK MODE =====
     const shapeTypes: ("octahedron" | "cube" | "tetrahedron")[] = [
       "octahedron",
       "cube",
       "tetrahedron",
     ];
     const shapeCount = width < 768 ? 5 : 9;
-    const shapes: WireframeShape[] = Array.from({ length: shapeCount }, (_, i) => {
-      const geo = createGeometry(shapeTypes[i % shapeTypes.length]);
-      const isGold = i % 3 !== 2;
+    const shapes: WireframeShape[] = Array.from(
+      { length: shapeCount },
+      (_, i) => {
+        const geo = createGeometry(shapeTypes[i % shapeTypes.length]);
+        const isGold = i % 3 !== 2;
+        return {
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.25,
+          vy: (Math.random() - 0.5) * 0.25,
+          size: Math.random() * 45 + 32,
+          rx: Math.random() * Math.PI * 2,
+          ry: Math.random() * Math.PI * 2,
+          rz: Math.random() * Math.PI * 2,
+          vrx: (Math.random() - 0.5) * 0.005,
+          vry: (Math.random() - 0.5) * 0.006,
+          vrz: (Math.random() - 0.5) * 0.004,
+          vertices: geo.vertices,
+          edges: geo.edges,
+          color: isGold ? "#f5c84c" : "#ffffff",
+          alpha: isGold ? 0.34 : 0.2,
+          parallax: Math.random() * 24 + 10,
+        };
+      }
+    );
+
+    // ===== 2. KHỞI TẠO BONG BÓNG XÀ PHÒNG CHO LIGHT MODE =====
+    const bubblePairs: [string, string][] = [
+      ["rgba(244, 114, 182, 0.35)", "rgba(96, 165, 250, 0.35)"], // Hồng - Xanh dương
+      ["rgba(167, 139, 250, 0.35)", "rgba(56, 189, 248, 0.35)"], // Tím - Xanh trời
+      ["rgba(249, 168, 212, 0.35)", "rgba(196, 181, 253, 0.35)"], // Hồng phấn - Tím pastel
+    ];
+
+    const createBubble = (spawnAtBottom = false): SoapBubble => {
+      const r = Math.random() * 26 + 11;
+      const pair = bubblePairs[Math.floor(Math.random() * bubblePairs.length)];
       return {
         x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
-        size: Math.random() * 45 + 32,
-        rx: Math.random() * Math.PI * 2,
-        ry: Math.random() * Math.PI * 2,
-        rz: Math.random() * Math.PI * 2,
-        vrx: (Math.random() - 0.5) * 0.005,
-        vry: (Math.random() - 0.5) * 0.006,
-        vrz: (Math.random() - 0.5) * 0.004,
-        vertices: geo.vertices,
-        edges: geo.edges,
-        color: isGold ? "#f5c84c" : "#ffffff",
-        alpha: isGold ? 0.34 : 0.2,
-        parallax: Math.random() * 24 + 10,
+        y: spawnAtBottom ? height + r + Math.random() * 60 : Math.random() * height,
+        r,
+        vy: Math.random() * 0.45 + 0.22,
+        phase: Math.random() * Math.PI * 2,
+        phaseSpeed: Math.random() * 0.015 + 0.008,
+        sway: Math.random() * 0.45 + 0.18,
+        pushX: 0,
+        pushY: 0,
+        hueAngle: Math.random() * Math.PI * 2,
+        hueSpeed: (Math.random() - 0.5) * 0.012,
+        tintA: pair[0],
+        tintB: pair[1],
+        alpha: Math.random() * 0.3 + 0.55,
       };
-    });
+    };
+
+    const bubbleCount = width < 768 ? 14 : 24;
+    const bubbles: SoapBubble[] = Array.from({ length: bubbleCount }, () =>
+      createBubble(false)
+    );
+
+    const drawSoapBubble = (b: SoapBubble) => {
+      ctx.save();
+      ctx.globalAlpha = b.alpha;
+
+      // Thân bong bóng trong suốt, ánh sáng nhẹ về phía rìa
+      const bodyGrad = ctx.createRadialGradient(
+        b.x - b.r * 0.25,
+        b.y - b.r * 0.25,
+        b.r * 0.1,
+        b.x,
+        b.y,
+        b.r
+      );
+      bodyGrad.addColorStop(0, "rgba(255, 255, 255, 0.28)");
+      bodyGrad.addColorStop(0.62, "rgba(255, 255, 255, 0.06)");
+      bodyGrad.addColorStop(0.86, b.tintA);
+      bodyGrad.addColorStop(1, b.tintB);
+
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+
+      // Viền cầu vồng ngũ sắc xoay nhẹ
+      const rimX = Math.cos(b.hueAngle) * b.r;
+      const rimY = Math.sin(b.hueAngle) * b.r;
+      const rimGrad = ctx.createLinearGradient(
+        b.x - rimX,
+        b.y - rimY,
+        b.x + rimX,
+        b.y + rimY
+      );
+      rimGrad.addColorStop(0, "rgba(244, 114, 182, 0.55)");
+      rimGrad.addColorStop(0.35, "rgba(255, 255, 255, 0.8)");
+      rimGrad.addColorStop(0.7, "rgba(96, 165, 250, 0.55)");
+      rimGrad.addColorStop(1, "rgba(167, 139, 250, 0.55)");
+
+      ctx.lineWidth = 1.15;
+      ctx.strokeStyle = rimGrad;
+      ctx.stroke();
+
+      // Điểm phản chiếu sáng chính (góc trên bên trái)
+      ctx.save();
+      ctx.translate(b.x - b.r * 0.34, b.y - b.r * 0.34);
+      ctx.rotate(-Math.PI / 4);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, b.r * 0.22, b.r * 0.11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+      ctx.fill();
+      ctx.restore();
+
+      // Chấm sáng nhỏ phụ cạnh điểm phản chiếu chính
+      ctx.beginPath();
+      ctx.arc(b.x - b.r * 0.12, b.y - b.r * 0.52, Math.max(1.2, b.r * 0.065), 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.fill();
+
+      // Ánh phản quang mềm ở góc dưới bên phải
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * 0.82, Math.PI * 0.1, Math.PI * 0.42);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.lineWidth = Math.max(1, b.r * 0.06);
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      ctx.restore();
+    };
 
     const renderDark = () => {
       ctx.clearRect(0, 0, width, height);
 
-      // Làm mượt chuyển động parallax theo chuột
       mouse.smoothX += (mouse.targetX - mouse.smoothX) * 0.05;
       mouse.smoothY += (mouse.targetY - mouse.smoothY) * 0.05;
 
@@ -242,7 +410,6 @@ export default function Background() {
         const cx = s.x - mouse.smoothX * s.parallax;
         const cy = s.y - mouse.smoothY * s.parallax;
 
-        // Chiếu các đỉnh 3D sang 2D
         const projected = s.vertices.map((v) => {
           const r = rotatePoint(v, s.rx, s.ry, s.rz);
           const fov = 3.6;
@@ -253,7 +420,6 @@ export default function Background() {
           };
         });
 
-        // Vẽ cạnh khung dây (wireframe)
         ctx.beginPath();
         for (const [a, b] of s.edges) {
           ctx.moveTo(projected[a].x, projected[a].y);
@@ -264,7 +430,6 @@ export default function Background() {
         ctx.lineWidth = 1.1;
         ctx.stroke();
 
-        // Vẽ điểm sáng nhỏ ở các đỉnh khối
         ctx.fillStyle = s.color;
         ctx.globalAlpha = Math.min(s.alpha + 0.25, 0.85);
         for (const p of projected) {
@@ -281,97 +446,86 @@ export default function Background() {
     const renderLight = () => {
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Vệt sáng pastel mờ đi theo con trỏ chuột
-      if (mouse.x > -1000) {
-        const cursorGrad = ctx.createRadialGradient(
-          mouse.x,
-          mouse.y,
-          0,
-          mouse.x,
-          mouse.y,
-          190
-        );
-        cursorGrad.addColorStop(0, "rgba(167, 139, 250, 0.22)");
-        cursorGrad.addColorStop(0.5, "rgba(244, 114, 182, 0.12)");
-        cursorGrad.addColorStop(1, "rgba(96, 165, 250, 0)");
-        ctx.fillStyle = cursorGrad;
-        ctx.beginPath();
-        ctx.arc(mouse.x, mouse.y, 190, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 2. Lưới dấu cộng (+) tương tác
-      const gap = width < 768 ? 44 : 52;
-      const influenceRadius = 165;
-
-      for (let x = gap / 2; x < width; x += gap) {
-        for (let y = gap / 2; y < height; y += gap) {
-          const dx = x - mouse.x;
-          const dy = y - mouse.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-
-          let intensity = 0;
-          if (dist < influenceRadius) {
-            intensity = 1 - dist / influenceRadius;
-          }
-
-          // Cộng hưởng thêm nếu có vòng sóng click đi ngang qua
-          let rippleBoost = 0;
-          for (const rp of ripples) {
-            const rDist = Math.abs(
-              Math.sqrt((x - rp.x) ** 2 + (y - rp.y) ** 2) - rp.radius
-            );
-            if (rDist < 28) {
-              rippleBoost = Math.max(rippleBoost, (1 - rDist / 28) * rp.alpha);
-            }
-          }
-
-          const total = Math.min(intensity + rippleBoost, 1);
-          const arm = 3.2 + total * 3.8;
-          const angle = total * (Math.PI / 4); // Xoay nhẹ từ '+' sang '×' khi chuột gần
-
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(angle);
-
-          if (total > 0.05) {
-            // Đổi màu pastel theo vị trí tọa độ
-            const colorIdx = Math.floor((x + y) / gap) % pastelPalette.length;
-            ctx.strokeStyle = pastelPalette[colorIdx];
-            ctx.globalAlpha = 0.22 + total * 0.65;
-            ctx.lineWidth = 1.1 + total * 0.7;
-          } else {
-            ctx.strokeStyle = "#7b61ff";
-            ctx.globalAlpha = 0.15;
-            ctx.lineWidth = 1;
-          }
-
-          ctx.beginPath();
-          ctx.moveTo(-arm, 0);
-          ctx.lineTo(arm, 0);
-          ctx.moveTo(0, -arm);
-          ctx.lineTo(0, arm);
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-
-      // 3. Vẽ vòng sóng radar pastel khi click chuột
+      // 1. Vẽ vòng sóng loang nước khi click chuột
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
-        rp.radius += 4.2;
-        rp.alpha *= 0.96;
+        rp.radius += rp.speed;
+        rp.alpha *= 0.965;
 
+        // Vòng loang mềm bên trong
+        const waterGrad = ctx.createRadialGradient(
+          rp.x,
+          rp.y,
+          Math.max(0, rp.radius - 16),
+          rp.x,
+          rp.y,
+          rp.radius
+        );
+        waterGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+        waterGrad.addColorStop(1, rp.color);
+
+        ctx.save();
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
         ctx.strokeStyle = rp.color;
         ctx.globalAlpha = rp.alpha;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = rp.lineWidth;
         ctx.stroke();
 
-        if (rp.alpha < 0.02 || rp.radius > rp.maxRadius) {
+        ctx.globalAlpha = rp.alpha * 0.14;
+        ctx.fillStyle = waterGrad;
+        ctx.fill();
+        ctx.restore();
+
+        if (rp.alpha < 0.015 || rp.radius > rp.maxRadius) {
           ripples.splice(i, 1);
         }
+      }
+
+      // 2. Cập nhật & vẽ bong bóng xà phòng bay lên
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+
+        b.phase += b.phaseSpeed;
+        b.hueAngle += b.hueSpeed;
+
+        // Chuột lướt gần sẽ đẩy nhẹ bong bóng dạt sang hai bên
+        const mdx = b.x - mouse.x;
+        const mdy = b.y - mouse.y;
+        const mDist = Math.sqrt(mdx * mdx + mdy * mdy);
+        if (mDist > 0 && mDist < 120) {
+          const force = (1 - mDist / 120) * 0.22;
+          b.pushX += (mdx / mDist) * force;
+          b.pushY += (mdy / mDist) * force;
+        }
+
+        // Sóng loang nước đi ngang sẽ đẩy nhẹ bong bóng
+        for (const rp of ripples) {
+          const rdx = b.x - rp.x;
+          const rdy = b.y - rp.y;
+          const rDist = Math.sqrt(rdx * rdx + rdy * rdy);
+          if (rDist > 0 && Math.abs(rDist - rp.radius) < 22) {
+            const waveForce = rp.alpha * 0.45;
+            b.pushX += (rdx / rDist) * waveForce;
+            b.pushY += (rdy / rDist) * waveForce;
+          }
+        }
+
+        b.pushX *= 0.94;
+        b.pushY *= 0.94;
+
+        b.x += Math.sin(b.phase) * b.sway + b.pushX;
+        b.y -= b.vy - b.pushY;
+
+        // Khi bong bóng bay khỏi mép trên thì tạo lại ở dưới đáy
+        if (b.y < -b.r * 2.5) {
+          bubbles[i] = createBubble(true);
+          continue;
+        }
+        if (b.x < -b.r * 2) b.x = width + b.r * 2;
+        if (b.x > width + b.r * 2) b.x = -b.r * 2;
+
+        drawSoapBubble(b);
       }
 
       ctx.globalAlpha = 1;
@@ -396,15 +550,14 @@ export default function Background() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-0 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
-      {/* Lớp hào quang nền */}
+      {/* Lớp hào quang nền giữ nguyên */}
       {isDark ? (
         <>
           <div className="absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-[#f5c84c]/10 blur-[130px]" />
           <div className="absolute -bottom-40 -right-32 h-[480px] w-[480px] rounded-full bg-[#f5c84c]/12 blur-[150px]" />
           <div className="absolute left-1/2 top-1/3 h-[300px] w-[300px] -translate-x-1/2 rounded-full bg-white/5 blur-[120px]" />
-          {/* Lưới kỹ thuật siêu mảnh làm nền cho khối 3D */}
           <div
             className="absolute inset-0"
             style={{
@@ -422,12 +575,6 @@ export default function Background() {
           <div className="absolute -bottom-32 left-[20%] h-[540px] w-[540px] rounded-full bg-[#c4b5fd]/15 blur-[140px]" />
         </>
       )}
-
-      {/* Bốn góc ngắm HUD cố định ở 4 góc màn hình */}
-      <div className="fixed left-5 top-5 h-5 w-5 border-l-2 border-t-2 border-[var(--hud-corner)] opacity-35" />
-      <div className="fixed right-5 top-5 h-5 w-5 border-r-2 border-t-2 border-[var(--hud-corner)] opacity-35" />
-      <div className="fixed bottom-5 left-5 h-5 w-5 border-b-2 border-l-2 border-[var(--hud-corner)] opacity-35" />
-      <div className="fixed bottom-5 right-5 h-5 w-5 border-b-2 border-r-2 border-[var(--hud-corner)] opacity-35" />
 
       {/* Canvas hiệu ứng động */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />

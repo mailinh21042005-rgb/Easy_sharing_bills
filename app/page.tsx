@@ -1,380 +1,157 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import UserAvatar from "@/components/UserAvatar";
+import { Gamepad2, Receipt, Sparkles, Users } from "pulsoicon-react";
+import { authClient } from "@/lib/auth-client";
+import WeatherWidget from "@/components/WeatherWidget";
+import SpendingChart from "@/components/SpendingChart";
+import PaydayCountdown from "@/components/PaydayCountdown";
+import FoodWheel from "@/components/FoodWheel";
 
-interface DebtItem {
-  id: number;
-  name: string;
-  avatar?: string | null;
-  group: string;
-  amount: number;
-  type: "owed" | "owe";
-  reminded?: boolean;
+function getPersonalizedGreeting(name: string, hour: number): {
+  badge: string;
+  title: string;
+  subtitle: string;
+} {
+  const displayName = name || "bạn";
+
+  if (hour >= 5 && hour < 11) {
+    return {
+      badge: "Chào buổi sáng",
+      title: `Sáng tốt lành nha ${displayName}, cà phê chưa nè?`,
+      subtitle:
+        "Khởi động ngày mới nhẹ nhàng — có kèo ăn sáng hay trà đá cứ để Share Money ghi hộ.",
+    };
+  }
+  if (hour >= 11 && hour < 14) {
+    return {
+      badge: "Giờ nghỉ trưa",
+      title: `Trưa rồi ${displayName} ơi, hôm nay ăn gì chưa?`,
+      subtitle:
+        "Nếu hội bạn vẫn đang đùn đẩy nhau chọn quán thì kéo xuống quay vòng quay chốt luôn đi!",
+    };
+  }
+  if (hour >= 14 && hour < 18) {
+    return {
+      badge: "Buổi chiều năng lượng",
+      title: `Chiều chill nha ${displayName}, làm ly trà sữa không?`,
+      subtitle:
+        "Đặt đồ uống chung với cả nhóm xong quét bill một phát là chia tiền chuẩn từng đồng.",
+    };
+  }
+  if (hour >= 18 && hour < 22) {
+    return {
+      badge: "Buổi tối thư giãn",
+      title: `Tối nay sao rồi ${displayName}, ví vẫn khỏe chứ?`,
+      subtitle:
+        "Xem lại tổng chi tiêu nhẹ một vòng rồi chốt kèo ăn tối cùng bạn bè nhé.",
+    };
+  }
+  return {
+    badge: "Đêm khuya thanh vắng",
+    title: `Khuya rồi ${displayName} ơi, ngủ sớm kẻo đói lại đặt đồ ăn đêm!`,
+    subtitle:
+      "Còn thức thì ghé xem biểu đồ chi tiêu một xíu rồi đi ngủ sớm cho khỏe ví nha.",
+  };
 }
 
-const INITIAL_DEBTS: DebtItem[] = [
-  { id: 1, name: "Nọc", group: "Ăn lẩu cuối tuần", amount: 450000, type: "owed" },
-  { id: 2, name: "Nhi", group: "Chuyến đi Đà Lạt", amount: 330000, type: "owed" },
-  { id: 3, name: "Minh", group: "Cà phê & Đồ ăn vặt", amount: 210000, type: "owe" },
-];
-
-const RECENT_ACTIVITIES = [
-  {
-    id: 1,
-    icon: "🍜",
-    name: "Lẩu cuối tuần",
-    person: "Linh đã trả",
-    group: "Ăn lẩu cuối tuần",
-    time: "Hôm nay, 19:20",
-    amount: 600000,
-  },
-  {
-    id: 2,
-    icon: "🛒",
-    name: "Hóa đơn siêu thị",
-    person: "Nọc đã trả",
-    group: "Chuyến đi Đà Lạt",
-    time: "Hôm qua, 17:45",
-    amount: 420000,
-  },
-  {
-    id: 3,
-    icon: "☕",
-    name: "Cà phê và bánh",
-    person: "Nhi đã trả",
-    group: "Cà phê & Đồ ăn vặt",
-    time: "16/10/2026",
-    amount: 120000,
-  },
-  {
-    id: 4,
-    icon: "🚗",
-    name: "Tiền xăng xe đi chơi",
-    person: "Minh đã trả",
-    group: "Chuyến đi Đà Lạt",
-    time: "15/10/2026",
-    amount: 350000,
-  },
-];
-
-const formatVND = (value: number) =>
-  `₫${Math.abs(value).toLocaleString("vi-VN")}`;
-
 export default function HomePage() {
-  const [debts, setDebts] = useState<DebtItem[]>(INITIAL_DEBTS);
+  const { data: session } = authClient.useSession();
+  const userName = session?.user?.ten || session?.user?.name || "";
+  const [nowInfo, setNowInfo] = useState({ hour: 10, dateLabel: "" });
 
-  const totalOwed = debts
-    .filter((d) => d.type === "owed")
-    .reduce((sum, d) => sum + d.amount, 0);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const now = new Date();
+      setNowInfo({
+        hour: now.getHours(),
+        dateLabel: now.toLocaleDateString("vi-VN", {
+          weekday: "long",
+          day: "2-digit",
+          month: "long",
+        }),
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
-  const totalOwe = debts
-    .filter((d) => d.type === "owe")
-    .reduce((sum, d) => sum + d.amount, 0);
-
-  const netBalance = totalOwed - totalOwe;
-  const totalFlow = totalOwed + totalOwe;
-  const owedPercent = totalFlow > 0 ? Math.round((totalOwed / totalFlow) * 100) : 50;
-  const owePercent = 100 - owedPercent;
-
-  const handleAction = (id: number, type: "owed" | "owe") => {
-    if (type === "owed") {
-      setDebts((prev) =>
-        prev.map((item) =>
-          item.id === id ? { ...item, reminded: true } : item
-        )
-      );
-    } else {
-      setDebts((prev) => prev.filter((item) => item.id !== id));
-    }
-  };
+  const greeting = getPersonalizedGreeting(userName, nowInfo.hour);
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-8 lg:px-10">
-      {/* Header gọn 1 dòng thay cho Welcome Banner cũ */}
-      <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--primary)]">
-            ✦ Dashboard Tổng Quan
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
-            Chào bạn, chốt sổ nhẹ nhàng nhé
-          </h1>
-        </div>
-        <p className="text-xs font-medium text-[var(--text-muted)]">
-          Tháng này đã chi:{" "}
-          <span className="font-bold text-[var(--text)]">₫2.450.000</span> · 3 nhóm hoạt động
-        </p>
-      </div>
-
-      {/* BENTO GRID */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* 1. KHỐI SỐ DƯ RÒNG (Trái trên - 7 cột) */}
-        <section className="hud-card flex flex-col justify-between rounded-3xl p-6 sm:p-7 lg:col-span-7">
-          <div className="flex items-start justify-between gap-4">
+    <main className="mx-auto max-w-7xl px-6 py-10 lg:px-10">
+      <div>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* 1. Lời chào cá nhân hóa (8 cột) */}
+          <section className="hud-card flex flex-col justify-between rounded-3xl p-6 lg:col-span-8">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Số dư ròng (Net Balance)
-              </span>
-              <p
-                className={`mt-2 text-4xl font-bold tracking-tight sm:text-5xl ${
-                  netBalance >= 0
-                    ? "text-[var(--success)]"
-                    : "text-[var(--danger)]"
-                }`}
-              >
-                {netBalance >= 0 ? "+" : "-"}
-                {formatVND(netBalance)}
-              </p>
-            </div>
-
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                netBalance >= 0
-                  ? "bg-[var(--success-soft)] text-[var(--success)]"
-                  : "bg-[var(--danger-soft)] text-[var(--danger)]"
-              }`}
-            >
-              {netBalance >= 0 ? "Đang dương" : "Đang âm"}
-            </span>
-          </div>
-
-          {/* Thanh tỷ lệ Nợ bạn vs Bạn nợ */}
-          <div className="mt-7">
-            <div className="mb-2 flex items-center justify-between text-xs font-medium">
-              <span className="text-[var(--success)]">
-                Người khác nợ bạn ({owedPercent}%)
-              </span>
-              <span className="text-[var(--danger)]">
-                Bạn đang nợ ({owePercent}%)
-              </span>
-            </div>
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--surface-soft)] p-0.5 border border-[var(--border)]">
-              <div
-                className="h-full rounded-l-full bg-[var(--success)] transition-all duration-500"
-                style={{ width: `${owedPercent}%` }}
-              />
-              <div
-                className="h-full rounded-r-full bg-[var(--danger)] transition-all duration-500"
-                style={{ width: `${owePercent}%` }}
-              />
-            </div>
-          </div>
-
-          {/* 2 chỉ số chi tiết gọn bên dưới */}
-          <div className="mt-6 grid grid-cols-2 gap-4 border-t border-[var(--border)] pt-5">
-            <div>
-              <p className="text-xs text-[var(--text-muted)]">Cần thu về</p>
-              <p className="mt-1 text-lg font-bold text-[var(--success)]">
-                +{formatVND(totalOwed)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-[var(--text-muted)]">Cần trả đi</p>
-              <p className="mt-1 text-lg font-bold text-[var(--danger)]">
-                -{formatVND(totalOwe)}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* 2. KHỐI THAO TÁC NHANH (Phải trên - 5 cột) */}
-        <section className="hud-card flex flex-col justify-between rounded-3xl p-6 sm:p-7 lg:col-span-5">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Thao tác nhanh
-            </span>
-            <p className="mt-1 text-sm text-[var(--text-soft)]">
-              Chọn nhanh công cụ để tạo khoản chia mới
-            </p>
-          </div>
-
-          <div className="mt-5 grid grid-cols-1 gap-3">
-            <Link
-              href="/scan-bill"
-              className="group flex items-center justify-between rounded-2xl [background:var(--button-primary)] px-5 py-4 text-[var(--button-primary-text)] shadow-[0_0_20px_var(--primary-soft)] transition hover:opacity-95"
-            >
-              <div className="flex items-center gap-3.5">
-                <span className="text-2xl">🧾</span>
-                <div>
-                  <p className="text-sm font-bold">Quét Bill tự động</p>
-                  <p className="text-xs opacity-85">Chụp hoặc tải ảnh hóa đơn lên</p>
-                </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
+                  <Sparkles size={13} />
+                  <span>{greeting.badge}</span>
+                </span>
+                {nowInfo.dateLabel && (
+                  <span className="text-xs font-medium capitalize text-[var(--text-muted)]">
+                    {nowInfo.dateLabel}
+                  </span>
+                )}
               </div>
-              <span className="text-lg transition-transform group-hover:translate-x-1">
-                →
-              </span>
-            </Link>
 
-            <div className="grid grid-cols-2 gap-3">
+              <h1 className="mt-4 max-w-xl text-2xl font-bold leading-snug tracking-tight text-[var(--text)] sm:text-[26px]">
+                {greeting.title}
+              </h1>
+              <p className="mt-2.5 max-w-lg text-sm leading-6 text-[var(--text-muted)]">
+                {greeting.subtitle}
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <Link
+                href="/scan-bill"
+                className="inline-flex items-center gap-2 rounded-full [background:var(--button-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--button-primary-text)] shadow-[0_0_20px_var(--primary-soft)] transition hover:opacity-90"
+              >
+                <Receipt size={16} />
+                <span>Quét bill ngay</span>
+              </Link>
+
               <Link
                 href="/groups"
-                className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 transition hover:border-[var(--border-strong)]"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--button-secondary)] px-5 py-2.5 text-sm font-semibold text-[var(--button-secondary-text)] transition hover:border-[var(--border-strong)]"
               >
-                <span className="text-xl">➕</span>
-                <div className="mt-3">
-                  <p className="text-sm font-semibold text-[var(--text)]">
-                    Chia theo nhóm
-                  </p>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    Mở danh sách nhóm
-                  </p>
-                </div>
+                <Users size={16} />
+                <span>Nhóm của tôi</span>
               </Link>
 
               <Link
                 href="/minigames"
-                className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 transition hover:border-[var(--border-strong)]"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-5 py-2.5 text-sm font-semibold text-[var(--text)] transition hover:border-[var(--border-strong)]"
               >
-                <span className="text-xl">🎮</span>
-                <div className="mt-3">
-                  <p className="text-sm font-semibold text-[var(--text)]">
-                    Quay chọn trả
-                  </p>
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    Minigame chia kèo
-                  </p>
-                </div>
+                <Gamepad2 size={16} />
+                <span>Minigame</span>
               </Link>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* [SLOT TƯƠNG LAI]: Sau này thêm Biểu đồ chi tiêu chỉ cần chèn 1 thẻ <section className="hud-card lg:col-span-12"> ngay tại đây */}
-
-        {/* 3. KHỐI CÔNG NỢ CẦN CHỐT (Trái dưới - 5 cột) */}
-        <section className="hud-card rounded-3xl p-6 lg:col-span-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-[var(--text)]">
-              Công nợ cần chốt ({debts.length})
-            </h2>
-            <Link
-              href="/friends"
-              className="text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              Bạn bè →
-            </Link>
+          {/* 2. Thời tiết hôm nay (4 cột) */}
+          <div className="lg:col-span-4">
+            <WeatherWidget />
           </div>
 
-          {debts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] py-10 text-center">
-              <span className="text-2xl">🎉</span>
-              <p className="mt-2 text-sm font-semibold text-[var(--text)]">
-                Sạch bóng công nợ!
-              </p>
-              <p className="text-xs text-[var(--text-muted)]">
-                Không còn khoản nào cần tất toán.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {debts.map((item) => {
-                const isOwed = item.type === "owed";
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 transition hover:border-[var(--border-strong)]"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <UserAvatar
-                        src={item.avatar}
-                        name={item.name}
-                        className="h-10 w-10 text-sm"
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[var(--text)]">
-                          {item.name}
-                        </p>
-                        <p className="truncate text-xs text-[var(--text-muted)]">
-                          {item.group}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-3">
-                      <p
-                        className={`text-sm font-bold ${
-                          isOwed
-                            ? "text-[var(--success)]"
-                            : "text-[var(--danger)]"
-                        }`}
-                      >
-                        {isOwed ? "+" : "-"}
-                        {formatVND(item.amount)}
-                      </p>
-
-                      <button
-                        onClick={() => handleAction(item.id, item.type)}
-                        disabled={item.reminded}
-                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                          isOwed
-                            ? item.reminded
-                              ? "bg-[var(--surface)] text-[var(--text-soft)] cursor-default"
-                              : "bg-[var(--success-soft)] text-[var(--success)] hover:opacity-85"
-                            : "bg-[var(--danger-soft)] text-[var(--danger)] hover:opacity-85"
-                        }`}
-                      >
-                        {isOwed
-                          ? item.reminded
-                            ? "Đã nhắc"
-                            : "Nhắc"
-                          : "Đã trả"}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* 4. KHỐI HOẠT ĐỘNG GẦN ĐÂY (Phải dưới - 7 cột) */}
-        <section className="hud-card rounded-3xl p-6 lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-[var(--text)]">
-              Hoạt động gần đây
-            </h2>
-            <Link
-              href="/notifications"
-              className="text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              Xem tất cả →
-            </Link>
+          {/* 3. Biểu đồ tổng chi (8 cột — chờ team Bill nối API) */}
+          <div className="lg:col-span-8">
+            <SpendingChart />
           </div>
 
-          <div className="divide-y divide-[var(--border)]">
-            {RECENT_ACTIVITIES.map((act) => (
-              <div
-                key={act.id}
-                className="flex items-center justify-between gap-4 py-3.5 first:pt-1 last:pb-1"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-lg">
-                    {act.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[var(--text)]">
-                      {act.name}
-                    </p>
-                    <p className="truncate text-xs text-[var(--text-muted)]">
-                      {act.person} · {act.group}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="shrink-0 text-right">
-                  <p className="text-sm font-bold text-[var(--text)]">
-                    {formatVND(act.amount)}
-                  </p>
-                  <p className="text-[11px] text-[var(--text-soft)]">
-                    {act.time}
-                  </p>
-                </div>
-              </div>
-            ))}
+          {/* 4. Đếm ngược ngày có lương (4 cột) */}
+          <div className="lg:col-span-4">
+            <PaydayCountdown />
           </div>
-        </section>
+
+          {/* 5. Vòng quay Hôm nay ăn gì (12 cột) */}
+          <div className="lg:col-span-12">
+            <FoodWheel />
+          </div>
+        </div>
       </div>
     </main>
   );
