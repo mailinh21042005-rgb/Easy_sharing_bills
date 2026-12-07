@@ -27,7 +27,8 @@ const NAV_ITEMS = [
 ];
 
 export default function Navbar() {
-  const { data: session, isPending: isSessionPending } = authClient.useSession();
+  const { data: session, isPending: isSessionPending } =
+    authClient.useSession();
   const [hasNewNotif, setHasNewNotif] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -67,10 +68,9 @@ export default function Navbar() {
         setLogoutError(error.message || "Không thể đăng xuất.");
         return;
       }
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
       setIsDropdownOpen(false);
       router.push("/login");
+      router.refresh();
     } catch {
       setLogoutError("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
     }
@@ -132,9 +132,10 @@ export default function Navbar() {
             {isSessionPending ? (
               <div aria-hidden="true" className="h-10 w-24" />
             ) : isLoggedIn ? (
-              <div className="relative flex items-center gap-3" ref={dropdownRef}>
+              <div className="relative" ref={dropdownRef}>
                 <button
-                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                  type="button"
+                  onClick={() => setIsDropdownOpen((prev) => !prev)}
                   className="flex items-center gap-2 transition hover:opacity-80 focus:outline-none sm:gap-3"
                 >
                   <UserAvatar
@@ -148,7 +149,7 @@ export default function Navbar() {
                 </button>
 
                 {isDropdownOpen && (
-                  <div className="hud-card absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl py-2">
+                  <div className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-white py-1.5 shadow-xl dark:bg-[#14141c]">
                     <Link
                       href="/profile"
                       onClick={() => setIsDropdownOpen(false)}
@@ -167,13 +168,17 @@ export default function Navbar() {
                     </Link>
                     <div className="mx-3 my-1 h-px bg-[var(--border)]" />
                     {logoutError && (
-                      <p role="alert" className="px-4 py-2 text-xs text-[var(--danger)]">
+                      <p
+                        role="alert"
+                        className="px-4 py-2 text-xs text-[var(--danger)]"
+                      >
                         {logoutError}
                       </p>
                     )}
                     <button
+                      type="button"
                       onClick={handleLogout}
-                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
                     >
                       <LogOut size={17} />
                       <span>Đăng xuất</span>
