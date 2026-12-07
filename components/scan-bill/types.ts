@@ -7,6 +7,13 @@ export interface BillItem {
   totalPrice: number;
 }
 
+export type DiscountType = "amount" | "percent";
+
+export interface ExtraDiscount {
+  type: DiscountType;
+  value: number;
+}
+
 export interface ParsedBillData {
   items: BillItem[];
   grandTotal: number;
@@ -44,6 +51,22 @@ export interface SplitCalculationResult {
 
 export function formatVND(amount: number): string {
   return `₫${Math.round(amount).toLocaleString("vi-VN")}`;
+}
+
+export function calculateExtraDiscountAmount(
+  baseTotal: number,
+  discount?: ExtraDiscount
+): number {
+  if (!discount || baseTotal <= 0) return 0;
+  const rawValue = Number(discount.value) || 0;
+  if (rawValue <= 0) return 0;
+
+  if (discount.type === "percent") {
+    const clampedPercent = Math.min(100, Math.max(0, rawValue));
+    return Math.round((baseTotal * clampedPercent) / 100);
+  }
+
+  return Math.min(baseTotal, Math.max(0, Math.round(rawValue)));
 }
 
 export async function compressImageFile(file: File): Promise<File> {
@@ -121,9 +144,9 @@ export function calculateBillSplit(
     (sum, it) => sum + (Number(it.totalPrice) || 0),
     0
   );
-  const hasDiscountOrFee =
-    grandTotal > 0 && itemsSum > 0 && grandTotal !== itemsSum;
-  const adjustmentRatio = hasDiscountOrFee ? grandTotal / itemsSum : 1;
+  const safeGrandTotal = Math.max(0, Number(grandTotal) || 0);
+  const hasDiscountOrFee = itemsSum > 0 && safeGrandTotal !== itemsSum;
+  const adjustmentRatio = hasDiscountOrFee ? safeGrandTotal / itemsSum : 1;
 
   const personMap: Record<string, PersonSummary> = {};
   participants.forEach((p) => {
