@@ -141,6 +141,33 @@ html.dark {
   }
 }
 
+/* The page-level reveal owns the transition, not individual CSS properties. */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
+}
+
+html.theme-transitioning::view-transition-group(root),
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  animation: none;
+}
+
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+html.theme-transitioning::view-transition-old(root) {
+  z-index: 0;
+}
+
+html.theme-transitioning::view-transition-new(root) {
+  z-index: 1;
+}
+
 /* Thẻ kính mờ gọn gàng (đã bỏ góc ngắm HUD) */
 .hud-card {
   position: relative;
