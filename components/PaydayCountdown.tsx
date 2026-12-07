@@ -35,7 +35,10 @@ function getPaydayStats(paydayDay: number) {
       ? 100
       : Math.min(
           99,
-          Math.max(5, Math.round(((totalCycleDays - daysLeft) / totalCycleDays) * 100))
+          Math.max(
+            5,
+            Math.round(((totalCycleDays - daysLeft) / totalCycleDays) * 100)
+          )
         );
 
   return {
@@ -88,14 +91,14 @@ export default function PaydayCountdown() {
           : "Mới qua kỳ lương không lâu, chia bill đều tay kẻo hụt nha.";
 
   return (
-    <section className="hud-card flex flex-col justify-between rounded-3xl p-6">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--icon-background)] text-[var(--icon-color)]">
+    <section className="hud-card rounded-3xl p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--icon-background)] text-[var(--icon-color)]">
             <Wallet size={18} />
           </span>
-          <div>
-            <h2 className="text-base font-bold text-[var(--text)]">
+          <div className="min-w-0">
+            <h2 className="truncate text-[15px] font-bold leading-snug text-[var(--text)]">
               Đếm ngược ngày lương
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
@@ -107,7 +110,7 @@ export default function PaydayCountdown() {
         <button
           type="button"
           onClick={() => setIsEditing((prev) => !prev)}
-          className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text)]"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:border-[var(--border-strong)] hover:text-[var(--text)]"
         >
           <Settings size={13} />
           <span>{isEditing ? "Đóng" : `Ngày ${paydayDay}`}</span>
@@ -145,8 +148,8 @@ export default function PaydayCountdown() {
         </form>
       )}
 
-      <div className="my-5 flex items-baseline gap-2">
-        <span className="text-5xl font-bold tracking-tight text-[var(--primary)]">
+      <div className="my-3.5 flex items-baseline gap-2">
+        <span className="text-4xl font-bold tracking-tight text-[var(--primary)]">
           {daysLeft}
         </span>
         <span className="text-sm font-semibold text-[var(--text-muted)]">
