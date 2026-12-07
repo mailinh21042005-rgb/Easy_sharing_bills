@@ -19,12 +19,12 @@ interface WeatherData {
 }
 
 const WEATHER_MEDIA: Record<WeatherType, string> = {
-  sunny: "/weather/sunny.mp4",
-  cloudy: "/weather/cloudy.mp4",
-  rain: "/weather/rain.mp4",
+  sunny: "/weather/sunny.jpg",
+  cloudy: "/weather/cloudy.jpg",
+  rain: "/weather/rain.jpg",
 };
 
-const FALLBACK_MEDIA = "/weather/default.mp4";
+const FALLBACK_MEDIA = "/weather/default.jpg";
 
 function getWeatherInfo(code: number): {
   label: string;
@@ -151,20 +151,16 @@ export default function WeatherWidget() {
         </div>
       )}
 
-      {/* Hàng 3: Video thời tiết tự giãn đầy theo chiều cao cột */}
+      {/* Hàng 3: Ảnh thời tiết tự giãn đầy theo chiều cao cột */}
       {isLoading ? (
         <div className="min-h-[180px] w-full flex-1 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)]" />
       ) : displaySrc ? (
         <div className="relative min-h-[180px] w-full flex-1 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)]">
-          <video
-            key={displaySrc}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
             src={displaySrc}
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="metadata"
-            aria-label={info.label}
+            alt={info.label}
+            decoding="async"
             onError={() =>
               setFailedSrcs((prev) => ({ ...prev, [displaySrc]: true }))
             }
@@ -175,7 +171,7 @@ export default function WeatherWidget() {
         <div className="flex min-h-[180px] w-full flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-soft)] px-3 text-center">
           <Sparkles size={16} className="mb-1 text-[var(--primary)]" />
           <p className="text-[11px] font-medium text-[var(--text-muted)]">
-            Thêm video vào{" "}
+            Thêm ảnh vào{" "}
             <code className="text-[var(--primary)]">public{primarySrc}</code>
           </p>
         </div>
