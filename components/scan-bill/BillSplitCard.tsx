@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -79,6 +79,53 @@ export default function BillSplitCard({
   const [newItemName, setNewItemName] = useState("");
   const [newItemQty, setNewItemQty] = useState("1");
   const [newItemPrice, setNewItemPrice] = useState("");
+
+  // Ghim hàng tiêu đề bảng sát dưới Navbar khi cuộn màn hình
+  const [stickyTop, setStickyTop] = useState(0);
+  const headerScrollRef = useRef<HTMLDivElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+  const isSyncingScrollRef = useRef(false);
+
+  useEffect(() => {
+    const updateStickyTop = () => {
+      const nav = document.querySelector("header, nav");
+      if (!nav) {
+        setStickyTop(0);
+        return;
+      }
+      const style = window.getComputedStyle(nav);
+      if (style.position === "sticky" || style.position === "fixed") {
+        const rect = nav.getBoundingClientRect();
+        setStickyTop(Math.max(0, Math.round(rect.bottom)));
+      } else {
+        setStickyTop(0);
+      }
+    };
+
+    updateStickyTop();
+    window.addEventListener("resize", updateStickyTop);
+    return () => window.removeEventListener("resize", updateStickyTop);
+  }, []);
+
+  const syncTableScroll = (source: "header" | "body") => {
+    if (isSyncingScrollRef.current) return;
+    isSyncingScrollRef.current = true;
+
+    const headerEl = headerScrollRef.current;
+    const bodyEl = bodyScrollRef.current;
+
+    if (headerEl && bodyEl) {
+      if (source === "body") {
+        headerEl.scrollLeft = bodyEl.scrollLeft;
+      } else {
+        bodyEl.scrollLeft = headerEl.scrollLeft;
+      }
+    }
+
+    requestAnimationFrame(() => {
+      isSyncingScrollRef.current = false;
+    });
+  };
 
   const currentBillKey = JSON.stringify({
     finalTotal,
@@ -224,8 +271,10 @@ export default function BillSplitCard({
     }
   };
 
+  const tableMinWidth = 150 + participants.length * 96;
+
   return (
-    <section className="hud-card rounded-3xl p-4 sm:p-7 lg:col-span-12">
+    <section className="hud-card overflow-visible! rounded-3xl p-4 sm:p-7 lg:col-span-12">
       {/* Header khối chia tiền */}
       <div className="mb-6 flex flex-col justify-between gap-3 border-b border-(--border) pb-5 sm:flex-row sm:items-center">
         <div>
@@ -400,23 +449,62 @@ export default function BillSplitCard({
                   )}
                 </div>
 
-                <div className="overflow-x-auto rounded-2xl border border-(--border)">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-(--border) bg-(--surface-soft)">
-                        <th className="sticky left-0 z-10 bg-(--surface-soft) px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-(--text-muted)">
-                          Món hàng
-                        </th>
+                {/* Hàng tiêu đề ghim cứng trên màn hình khi cuộn xuống */}
+                <div
+                  style={{ top: stickyTop }}
+                  className="sticky z-20 rounded-t-2xl border border-(--border) bg-(--surface-soft) shadow-xs"
+                >
+                  <div
+                    ref={headerScrollRef}
+                    onScroll={() => syncTableScroll("header")}
+                    className="overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden"
+                  >
+                    <table
+                      style={{ minWidth: `${tableMinWidth}px` }}
+                      className="w-full table-fixed border-separate border-spacing-0 text-sm"
+                    >
+                      <colgroup>
+                        <col />
                         {participants.map((person) => (
-                          <th
-                            key={person.id}
-                            className="min-w-26 px-2.5 py-3 text-center text-xs font-bold text-(--text)"
-                          >
-                            {person.name}
-                          </th>
+                          <col key={person.id} className="w-24 sm:w-27" />
                         ))}
-                      </tr>
-                    </thead>
+                      </colgroup>
+                      <thead>
+                        <tr className="bg-(--surface-soft)">
+                          <th className="sticky left-0 z-10 bg-(--surface-soft) px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-(--text-muted)">
+                            Món hàng
+                          </th>
+                          {participants.map((person) => (
+                            <th
+                              key={person.id}
+                              className="truncate px-2.5 py-3 text-center text-xs font-bold text-(--text)"
+                              title={person.name}
+                            >
+                              {person.name}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Danh sách món ăn cuộn theo trang và đồng bộ cuộn ngang với hàng tiêu đề */}
+                <div
+                  ref={bodyScrollRef}
+                  onScroll={() => syncTableScroll("body")}
+                  className="overflow-x-auto rounded-b-2xl border-x border-b border-(--border)"
+                >
+                  <table
+                    style={{ minWidth: `${tableMinWidth}px` }}
+                    className="w-full table-fixed border-separate border-spacing-0 text-sm"
+                  >
+                    <colgroup>
+                      <col />
+                      {participants.map((person) => (
+                        <col key={person.id} className="w-24 sm:w-27" />
+                      ))}
+                    </colgroup>
                     <tbody>
                       {items.map((item, idx) => {
                         const itemPortions = assignments[item.id] || {};
@@ -434,13 +522,13 @@ export default function BillSplitCard({
                         return (
                           <tr
                             key={item.id}
-                            className={`border-b border-(--border) last:border-b-0 ${
+                            className={`group ${
                               idx % 2 === 0
                                 ? "bg-(--surface)"
                                 : "bg-(--surface-soft)"
                             }`}
                           >
-                            <td className="sticky left-0 z-10 bg-inherit px-4 py-3">
+                            <td className="sticky left-0 z-10 border-b border-(--border) bg-inherit px-4 py-3 group-last:border-b-0">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="font-semibold text-(--text)">
                                   {item.name}
@@ -502,7 +590,7 @@ export default function BillSplitCard({
                               return (
                                 <td
                                   key={person.id}
-                                  className="px-2.5 py-3 text-center align-middle transition hover:bg-(--primary-soft)/50"
+                                  className="border-b border-(--border) px-2.5 py-3 text-center align-middle transition hover:bg-(--primary-soft)/50 group-last:border-b-0"
                                 >
                                   <div className="flex flex-col items-center justify-center gap-1.5">
                                     <input
