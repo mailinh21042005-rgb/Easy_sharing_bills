@@ -52,8 +52,17 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      if (String(existing.user_id) === friendId) {
+        return NextResponse.json(
+          {
+            error:
+              "Người này đã gửi lời mời kết bạn cho bạn. Hãy bấm Chấp nhận hoặc Từ chối.",
+          },
+          { status: 400 }
+        );
+      }
       return NextResponse.json(
-        { error: "Đã có lời mời kết bạn đang chờ xử lý giữa hai bạn." },
+        { error: "Bạn đã gửi lời mời kết bạn cho người này rồi." },
         { status: 400 }
       );
     }

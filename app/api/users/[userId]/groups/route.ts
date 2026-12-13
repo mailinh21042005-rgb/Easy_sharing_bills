@@ -43,9 +43,12 @@ export async function GET(
               },
             },
             messages: {
-              orderBy: { created_at: "desc" },
+              orderBy: [{ created_at: "desc" }, { id: "desc" }],
               take: 1,
-              select: { created_at: true },
+              select: {
+                created_at: true,
+                user_id: true,
+              },
             },
           },
         },
@@ -54,11 +57,17 @@ export async function GET(
     });
 
     const formatted = memberships.map((membership) => {
-      const latestMessageAt = membership.group.messages[0]?.created_at ?? null;
+      const latestMessage = membership.group.messages[0] ?? null;
+      const isLastSenderMe = latestMessage
+        ? String(latestMessage.user_id) === userId
+        : false;
+
+      // Chỉ báo chưa đọc (đỏ) khi tin cuối KHÔNG phải do mình gửi và mới hơn last_read_at
       const hasUnread = Boolean(
-        latestMessageAt &&
+        latestMessage &&
+          !isLastSenderMe &&
           (!membership.last_read_at ||
-            latestMessageAt > membership.last_read_at)
+            latestMessage.created_at > membership.last_read_at)
       );
 
       const members = membership.group.members.map(({ user }) => {
