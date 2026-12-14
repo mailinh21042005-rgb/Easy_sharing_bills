@@ -208,7 +208,7 @@ export default function Navbar() {
                 </button>
 
                 {isDropdownOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-[var(--border)] bg-[var(--surface)] py-2 shadow-[0_8px_30px_var(--shadow)] backdrop-blur-xl">
+                  <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-[var(--border-strong)] bg-white py-2 shadow-[0_8px_30px_var(--shadow)] dark:bg-[#121218]">
                     <Link
                       href="/profile"
                       onClick={() => setIsDropdownOpen(false)}

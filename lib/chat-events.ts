@@ -8,37 +8,41 @@ export interface RealtimeChatMessage {
   avatar: string | null;
 }
 
-type MessageListener = (msg: RealtimeChatMessage) => void;
-
-const globalForChatEvents = globalThis as unknown as {
-  __groupChatListeners?: Map<number, Set<MessageListener>>;
-};
-
-const listenersMap =
-  globalForChatEvents.__groupChatListeners ??
-  new Map<number, Set<MessageListener>>();
-
-if (!globalForChatEvents.__groupChatListeners) {
-  globalForChatEvents.__groupChatListeners = listenersMap;
+export interface GroupSubscriber {
+  userId: string;
+  onMessage: (msg: RealtimeChatMessage) => void;
+  onRemoved: (reason: string) => void;
 }
 
-export function subscribeGroupMessages(
+const globalForChatEvents = globalThis as unknown as {
+  __groupChatSubscribers?: Map<number, Set<GroupSubscriber>>;
+};
+
+const subscribersMap =
+  globalForChatEvents.__groupChatSubscribers ??
+  new Map<number, Set<GroupSubscriber>>();
+
+if (!globalForChatEvents.__groupChatSubscribers) {
+  globalForChatEvents.__groupChatSubscribers = subscribersMap;
+}
+
+export function subscribeGroupEvents(
   groupId: number,
-  listener: MessageListener
+  subscriber: GroupSubscriber
 ) {
-  let groupListeners = listenersMap.get(groupId);
-  if (!groupListeners) {
-    groupListeners = new Set();
-    listenersMap.set(groupId, groupListeners);
+  let groupSubscribers = subscribersMap.get(groupId);
+  if (!groupSubscribers) {
+    groupSubscribers = new Set();
+    subscribersMap.set(groupId, groupSubscribers);
   }
-  groupListeners.add(listener);
+  groupSubscribers.add(subscriber);
 
   return () => {
-    const current = listenersMap.get(groupId);
+    const current = subscribersMap.get(groupId);
     if (!current) return;
-    current.delete(listener);
+    current.delete(subscriber);
     if (current.size === 0) {
-      listenersMap.delete(groupId);
+      subscribersMap.delete(groupId);
     }
   };
 }
@@ -47,14 +51,33 @@ export function emitGroupMessage(
   groupId: number,
   message: RealtimeChatMessage
 ) {
-  const groupListeners = listenersMap.get(groupId);
-  if (!groupListeners) return;
+  const groupSubscribers = subscribersMap.get(groupId);
+  if (!groupSubscribers) return;
 
-  for (const listener of groupListeners) {
+  for (const subscriber of groupSubscribers) {
     try {
-      listener(message);
+      subscriber.onMessage(message);
     } catch {
-      // Bỏ qua listener đã đóng
+      // Bỏ qua kết nối đã đóng
+    }
+  }
+}
+
+export function emitUserRemovedFromGroup(
+  groupId: number,
+  targetUserId: string,
+  reason = "Bạn đã bị xóa khỏi nhóm."
+) {
+  const groupSubscribers = subscribersMap.get(groupId);
+  if (!groupSubscribers) return;
+
+  for (const subscriber of groupSubscribers) {
+    if (subscriber.userId === String(targetUserId)) {
+      try {
+        subscriber.onRemoved(reason);
+      } catch {
+        // Bỏ qua kết nối đã đóng
+      }
     }
   }
 }

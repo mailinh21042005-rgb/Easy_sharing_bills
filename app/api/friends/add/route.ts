@@ -56,7 +56,7 @@ export async function POST(req: Request) {
         return NextResponse.json(
           {
             error:
-              "Người này đã gửi lời mời kết bạn cho bạn. Hãy bấm Chấp nhận hoặc Từ chối.",
+              "Chấp nhận hoặc Từ chối.",
           },
           { status: 400 }
         );

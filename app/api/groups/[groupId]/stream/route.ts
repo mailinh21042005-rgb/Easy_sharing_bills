@@ -1,12 +1,16 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
-  subscribeGroupMessages,
+  subscribeGroupEvents,
   type RealtimeChatMessage,
 } from "@/lib/chat-events";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+const HEARTBEAT_INTERVAL_MS = 15000; // Gửi heartbeat mỗi 15s (trong ngưỡng 15-20s)
+const DB_SYNC_INTERVAL_MS = 2000;
+const MAX_STREAM_LIFETIME_MS = 55000; // Đóng chủ động trước ngưỡng 60s để client tự reconnect
 
 function formatSenderName(user: {
   hodem: string | null;
@@ -38,11 +42,13 @@ export async function GET(
     return new Response("Invalid group id", { status: 400 });
   }
 
+  const currentUserId = String(session.user.id);
+
   const requester = await prisma.groupMember.findUnique({
     where: {
       group_id_user_id: {
         group_id: groupId,
-        user_id: String(session.user.id),
+        user_id: currentUserId,
       },
     },
   });
@@ -60,7 +66,6 @@ export async function GET(
   );
 
   const encoder = new TextEncoder();
-
   let cleanup = () => {};
 
   const stream = new ReadableStream<Uint8Array>({
@@ -77,23 +82,48 @@ export async function GET(
         }
       };
 
+      const kickAndClose = (reason: string) => {
+        if (closed) return;
+        safeEnqueue(`event: removed\ndata: ${JSON.stringify({ reason })}\n\n`);
+        cleanup();
+      };
+
       const sendMessage = (msg: RealtimeChatMessage) => {
-        if (msg.id <= lastId) return;
+        if (closed || msg.id <= lastId) return;
         lastId = msg.id;
         safeEnqueue(`id: ${msg.id}\ndata: ${JSON.stringify(msg)}\n\n`);
       };
 
-      // Báo trình duyệt tự nối lại sau 1.5s nếu kết nối đóng
-      safeEnqueue("retry: 1500\n\n");
+      // Báo trình duyệt tự nối lại sau 1.5s và gửi ngay heartbeat mở luồng
+      safeEnqueue("retry: 1500\n: heartbeat\n\n");
 
-      // 1. Nhận tin tức thì qua in-memory bus (0ms trên Localhost / cùng instance)
-      const unsubscribe = subscribeGroupMessages(groupId, sendMessage);
+      // 1. Lắng nghe tin nhắn mới & lệnh ngắt kết nối khi bị xóa khỏi nhóm
+      const unsubscribe = subscribeGroupEvents(groupId, {
+        userId: currentUserId,
+        onMessage: sendMessage,
+        onRemoved: kickAndClose,
+      });
 
-      // 2. Đồng bộ từ DB mỗi 2s để hoạt động ổn định cả trên Vercel Serverless đa instance
+      // 2. Đồng bộ tin nhắn từ DB + xác minh lại tư cách thành viên mỗi 2s
       const syncFromDb = async () => {
         if (closed || isSyncing) return;
         isSyncing = true;
         try {
+          const stillMember = await prisma.groupMember.findUnique({
+            where: {
+              group_id_user_id: {
+                group_id: groupId,
+                user_id: currentUserId,
+              },
+            },
+            select: { user_id: true },
+          });
+
+          if (!stillMember) {
+            kickAndClose("Bạn không còn là thành viên của nhóm này.");
+            return;
+          }
+
           const newerMessages = await prisma.chatMessage.findMany({
             where: {
               group_id: groupId,
@@ -133,31 +163,30 @@ export async function GET(
         }
       };
 
-      // Đồng bộ bù ngay khi vừa reconnect (nếu có tin nhắn rơi vào khoảng chuyển nối)
       if (lastId > 0) {
         void syncFromDb();
       }
 
       const pollTimer = setInterval(() => {
         void syncFromDb();
-      }, 2000);
+      }, DB_SYNC_INTERVAL_MS);
 
-      // Giữ kết nối sống
-      const pingTimer = setInterval(() => {
-        safeEnqueue(": ping\n\n");
-      }, 15000);
+      // Heartbeat định kỳ mỗi 15s giữ kết nối HTTP streaming không bị proxy/CDN ngắt
+      const heartbeatTimer = setInterval(() => {
+        safeEnqueue(": heartbeat\n\n");
+      }, HEARTBEAT_INTERVAL_MS);
 
-      // Chủ động đóng gọn sau 25s để tránh timeout Serverless (EventSource tự nối lại kèm Last-Event-ID)
+      // Chủ động đóng gọn trước ngưỡng 60s để EventSource tự nối lại kèm Last-Event-ID
       const maxLifeTimer = setTimeout(() => {
         cleanup();
-      }, 25000);
+      }, MAX_STREAM_LIFETIME_MS);
 
       cleanup = () => {
         if (closed) return;
         closed = true;
         unsubscribe();
         clearInterval(pollTimer);
-        clearInterval(pingTimer);
+        clearInterval(heartbeatTimer);
         clearTimeout(maxLifeTimer);
         try {
           controller.close();

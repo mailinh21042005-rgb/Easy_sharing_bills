@@ -7,6 +7,8 @@ import ChatBubble, { ChatMessageItem } from "./ChatBubble";
 import UserAvatar from "./UserAvatar";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
+const NEAR_BOTTOM_THRESHOLD_PX = 100;
+const MAX_TEXTAREA_HEIGHT = 104; // ~4 dòng (leading-5 + padding + border)
 
 export interface GroupItem {
   id: number;
@@ -65,16 +67,85 @@ export default function GroupDetail({
   const [isSending, setIsSending] = useState(false);
   const [chatError, setChatError] = useState("");
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
+  const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
 
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [showAddMember, setShowAddMember] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Tự động cuộn xuống tin nhắn mới nhất
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const isNearBottomRef = useRef(true);
+  const isInitialLoadRef = useRef(true);
+  const prevLastMsgKeyRef = useRef<string | null>(null);
+  const hasHandledRemovalRef = useRef(false);
+
+  const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
+    messagesEndRef.current?.scrollIntoView({ behavior });
+    isNearBottomRef.current = true;
+    setHasUnreadBelow(false);
+  };
+
+  const handleChatScroll = () => {
+    const el = chatContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom =
+      el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom <= NEAR_BOTTOM_THRESHOLD_PX;
+    isNearBottomRef.current = nearBottom;
+    if (nearBottom) {
+      setHasUnreadBelow(false);
+    }
+  };
+
+  // Tự giãn ô nhập theo nội dung, tối đa 4 dòng rồi bật thanh cuộn dọc
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [chatHistory, viewMode]);
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const borderHeight = el.offsetHeight - el.clientHeight;
+    const contentHeight = el.scrollHeight + borderHeight;
+    el.style.height = `${Math.min(contentHeight, MAX_TEXTAREA_HEIGHT)}px`;
+    el.style.overflowY =
+      contentHeight > MAX_TEXTAREA_HEIGHT ? "auto" : "hidden";
+  }, [message, viewMode]);
+
+  // Chỉ tự động cuộn xuống đáy khi mới mở, khi tin mới là của mình, hoặc khi thanh cuộn đang ở gần đáy
+  useEffect(() => {
+    if (viewMode !== "chat" || chatHistory.length === 0) return;
+
+    const latestMsg = chatHistory[chatHistory.length - 1];
+    const latestKey =
+      latestMsg.id !== undefined
+        ? `id-${latestMsg.id}`
+        : `idx-${chatHistory.length}-${latestMsg.text}`;
+
+    if (prevLastMsgKeyRef.current === latestKey) return;
+    prevLastMsgKeyRef.current = latestKey;
+
+    if (isInitialLoadRef.current) {
+      isInitialLoadRef.current = false;
+      requestAnimationFrame(() => scrollToBottom("auto"));
+      return;
+    }
+
+    const isOwnMessage = String(latestMsg.user_id) === currentUserId;
+    if (isOwnMessage || isNearBottomRef.current) {
+      requestAnimationFrame(() => scrollToBottom("smooth"));
+    } else {
+      const frame = requestAnimationFrame(() => setHasUnreadBelow(true));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [chatHistory, viewMode, currentUserId]);
+
+  // Reset cờ cuộn ban đầu khi chuyển sang tab Chat
+  useEffect(() => {
+    if (viewMode === "chat") {
+      isInitialLoadRef.current = true;
+      prevLastMsgKeyRef.current = null;
+    }
+  }, [viewMode, group.id]);
 
   // Tải lịch sử tin nhắn từ DB + mở luồng real-time SSE
   useEffect(() => {
@@ -82,6 +153,17 @@ export default function GroupDetail({
 
     let isCancelled = false;
     let eventSource: EventSource | null = null;
+    hasHandledRemovalRef.current = false;
+
+    const handleRemovedFromGroup = (reason?: string) => {
+      if (isCancelled || hasHandledRemovalRef.current) return;
+      hasHandledRemovalRef.current = true;
+      setIsRealtimeConnected(false);
+      eventSource?.close();
+      alert(reason || "Bạn không còn là thành viên của nhóm này.");
+      onGroupUpdated();
+      onClose();
+    };
 
     const markGroupAsRead = () => {
       fetch(`${API_BASE}/api/groups/${group.id}/read`, {
@@ -101,6 +183,12 @@ export default function GroupDetail({
         const res = await fetch(`${API_BASE}/api/groups/${group.id}/messages`, {
           cache: "no-store",
         });
+
+        if (res.status === 403 || res.status === 404) {
+          handleRemovedFromGroup("Bạn không còn là thành viên của nhóm này.");
+          return;
+        }
+
         const data: ApiChatMessageItem[] = await res.json();
 
         if (!res.ok) {
@@ -131,9 +219,8 @@ export default function GroupDetail({
         if (!isCancelled) setIsLoadingChat(false);
       }
 
-      if (isCancelled) return;
+      if (isCancelled || hasHandledRemovalRef.current) return;
 
-      // Mở kết nối SSE nhận tin nhắn thời gian thực
       eventSource = new EventSource(
         `${API_BASE}/api/groups/${group.id}/stream?afterId=${latestId}`
       );
@@ -143,7 +230,7 @@ export default function GroupDetail({
       };
 
       eventSource.onmessage = (event) => {
-        if (isCancelled) return;
+        if (isCancelled || hasHandledRemovalRef.current) return;
         try {
           const parsed: ApiChatMessageItem = JSON.parse(event.data);
           const normalized: ChatMessageItem = {
@@ -160,6 +247,20 @@ export default function GroupDetail({
         }
       };
 
+      // Ngắt kết nối ngay lập tức khi nhận thông báo bị xóa khỏi nhóm
+      eventSource.addEventListener("removed", (event) => {
+        let reason = "Bạn đã bị xóa khỏi nhóm.";
+        try {
+          const payload = JSON.parse((event as MessageEvent).data);
+          if (typeof payload?.reason === "string" && payload.reason) {
+            reason = payload.reason;
+          }
+        } catch {
+          // Dùng thông báo mặc định
+        }
+        handleRemovedFromGroup(reason);
+      });
+
       eventSource.onerror = () => {
         if (!isCancelled) setIsRealtimeConnected(false);
       };
@@ -172,7 +273,7 @@ export default function GroupDetail({
       setIsRealtimeConnected(false);
       eventSource?.close();
     };
-  }, [group.id, currentUserId, viewMode]);
+  }, [group.id, currentUserId, viewMode, onClose, onGroupUpdated]);
 
   // Load thành viên và bạn bè khi mở tab Quản lý
   useEffect(() => {
@@ -197,6 +298,12 @@ export default function GroupDetail({
         const membersRes = await fetch(
           `${API_BASE}/api/groups/${group.id}/members`
         );
+        if (membersRes.status === 403 || membersRes.status === 404) {
+          alert("Bạn không còn là thành viên của nhóm này.");
+          onGroupUpdated();
+          onClose();
+          return;
+        }
         if (membersRes.ok) {
           const membersData: Array<
             Omit<MemberItem, "id"> & { id: string | number }
@@ -213,10 +320,9 @@ export default function GroupDetail({
       }
     };
     void fetchData();
-  }, [currentUserId, group.id, viewMode]);
+  }, [currentUserId, group.id, viewMode, onClose, onGroupUpdated]);
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendCurrentMessage = async () => {
     const trimmed = message.trim();
     if (!trimmed || !currentUserId || isSending) return;
 
@@ -234,6 +340,13 @@ export default function GroupDetail({
         }
       );
 
+      if (response.status === 403 || response.status === 404) {
+        alert("Bạn không còn là thành viên của nhóm này.");
+        onGroupUpdated();
+        onClose();
+        return;
+      }
+
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.error || "Không thể gửi tin nhắn.");
@@ -245,13 +358,26 @@ export default function GroupDetail({
       };
       setChatHistory((prev) => mergeUniqueMessages(prev, savedMessage));
     } catch (err) {
-      // Khôi phục lại nội dung chưa gửi được để người dùng gửi lại
       setMessage(trimmed);
       setChatError(
         err instanceof Error ? err.message : "Lỗi kết nối khi gửi tin nhắn."
       );
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault();
+    void sendCurrentMessage();
+  };
+
+  const handleTextareaKeyDown = (
+    e: React.KeyboardEvent<HTMLTextAreaElement>
+  ) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void sendCurrentMessage();
     }
   };
 
@@ -328,8 +454,10 @@ export default function GroupDetail({
     <div className="flex h-[80vh] flex-col overflow-hidden">
       {/* Header */}
       <div className="mb-2 flex items-center justify-between border-b border-[var(--border)] pb-4">
-        <div>
-          <h2 className="text-xl font-bold text-[var(--text)]">{group.name}</h2>
+        <div className="min-w-0">
+          <h2 className="truncate text-xl font-bold text-[var(--text)]">
+            {group.name}
+          </h2>
           <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
             <span>{group.members?.length || 1} thành viên</span>
             {viewMode === "chat" && (
@@ -348,7 +476,7 @@ export default function GroupDetail({
             )}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <button
             type="button"
             onClick={() =>
@@ -374,25 +502,41 @@ export default function GroupDetail({
       {/* Màn hình chat */}
       {viewMode === "chat" && (
         <>
-          <div className="mt-2 flex-1 space-y-4 overflow-y-auto rounded-xl bg-[var(--background)] p-2 sm:p-4">
-            {isLoadingChat ? (
-              <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
-                Đang tải lịch sử trò chuyện...
-              </p>
-            ) : chatHistory.length === 0 ? (
-              <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
-                Chưa có tin nhắn nào. Bắt đầu trò chuyện!
-              </p>
-            ) : (
-              chatHistory.map((msg, index) => (
-                <ChatBubble
-                  key={msg.id ?? index}
-                  message={msg}
-                  isMe={String(msg.user_id) === currentUserId}
-                />
-              ))
+          <div className="relative mt-2 flex min-h-0 flex-1 flex-col">
+            <div
+              ref={chatContainerRef}
+              onScroll={handleChatScroll}
+              className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden rounded-xl bg-[var(--background)] p-2 sm:p-4"
+            >
+              {isLoadingChat ? (
+                <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
+                  Đang tải lịch sử trò chuyện...
+                </p>
+              ) : chatHistory.length === 0 ? (
+                <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
+                  Chưa có tin nhắn nào. Bắt đầu trò chuyện!
+                </p>
+              ) : (
+                chatHistory.map((msg, index) => (
+                  <ChatBubble
+                    key={msg.id ?? index}
+                    message={msg}
+                    isMe={String(msg.user_id) === currentUserId}
+                  />
+                ))
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {hasUnreadBelow && (
+              <button
+                type="button"
+                onClick={() => scrollToBottom("smooth")}
+                className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full [background:var(--button-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--button-primary-text)] shadow-lg transition hover:opacity-90"
+              >
+                ↓ Tin nhắn mới
+              </button>
             )}
-            <div ref={messagesEndRef} />
           </div>
 
           {chatError && (
@@ -406,15 +550,17 @@ export default function GroupDetail({
 
           <form
             onSubmit={handleSendMessage}
-            className="mt-3 flex gap-2 border-t border-[var(--border)] pt-4"
+            className="mt-3 flex items-end gap-2 border-t border-[var(--border)] pt-4"
           >
-            <input
-              type="text"
-              placeholder="Nhập tin nhắn..."
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              placeholder="..."
               value={message}
               disabled={isSending}
               onChange={(e) => setMessage(e.target.value)}
-              className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text)] shadow-sm outline-none transition focus:border-[var(--primary)] disabled:opacity-60"
+              onKeyDown={handleTextareaKeyDown}
+              className="min-w-0 flex-1 resize-none rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm leading-5 text-[var(--text)] shadow-sm outline-none transition focus:border-[var(--primary)] disabled:opacity-60"
             />
             <button
               type="submit"
