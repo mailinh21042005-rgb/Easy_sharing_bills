@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Trash2, UserPlus, Users, X } from "pulsoicon-react";
 import AddFriend from "@/components/AddFriend";
 import RequireAuth from "@/components/RequireAuth";
+import SearchableList from "@/components/SearchableList";
 import UserAvatar from "@/components/UserAvatar";
 import { authClient } from "@/lib/auth-client";
 
@@ -137,6 +138,8 @@ export default function FriendsPage() {
           </button>
         </div>
 
+        <SearchableList kind="friends" items={friends} isLoading={isLoading}>
+          {(friends) => (<>
         {isLoading ? (
           <div className="py-20 text-center text-sm text-[var(--text-muted)]">
             Đang tải danh sách bạn bè...
@@ -193,6 +196,9 @@ export default function FriendsPage() {
             ))}
           </div>
         )}
+
+          </>)}
+        </SearchableList>
 
         {/* Modal Thêm bạn bè */}
         {showAddModal && (

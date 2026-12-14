@@ -6,6 +6,7 @@ import GroupCard, { type GroupMemberAvatar } from "@/components/GroupCard";
 import ManageGroup from "@/components/ManageGroup";
 import GroupDetail, { type GroupItem } from "@/components/GroupDetail";
 import RequireAuth from "@/components/RequireAuth";
+import SearchableList from "@/components/SearchableList";
 import { getSocket } from "@/lib/socket";
 import { authClient } from "@/lib/auth-client";
 
@@ -150,6 +151,8 @@ export default function MyGroupsPage() {
           </button>
         </div>
 
+        <SearchableList kind="groups" items={groups} isLoading={isLoading}>
+          {(groups) => (<>
         {isLoading ? (
           <div className="py-20 text-center text-[var(--text-muted)]">
             Đang tải danh sách nhóm...
@@ -195,6 +198,9 @@ export default function MyGroupsPage() {
             })}
           </div>
         )}
+
+          </>)}
+        </SearchableList>
 
         {/* Modal Chi tiết Nhóm (Chat + Quản lý) */}
         {selectedGroup && (
