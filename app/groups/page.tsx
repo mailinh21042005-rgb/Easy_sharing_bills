@@ -6,7 +6,6 @@ import GroupCard, { type GroupMemberAvatar } from "@/components/GroupCard";
 import ManageGroup from "@/components/ManageGroup";
 import GroupDetail, { type GroupItem } from "@/components/GroupDetail";
 import RequireAuth from "@/components/RequireAuth";
-import { getSocket } from "@/lib/socket";
 import { authClient } from "@/lib/auth-client";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
@@ -34,32 +33,21 @@ export default function MyGroupsPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<GroupItem | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const [notifStatus, setNotifStatus] = useState<
-    Record<number, "unread" | "read">
-  >({});
 
-  // Lắng nghe tin nhắn mới qua socket để bật chấm đỏ cho từng nhóm
+  // Tự kiểm tra tin nhắn chưa đọc từ DB định kỳ khi đang ở trang Nhóm
   useEffect(() => {
-    if (!currentUserId) return;
+    if (!currentUserId || selectedGroup) return;
 
-    const socket = getSocket();
-
-    const handleNewGroupMessage = (newMsg: { group_id: number }) => {
-      if (!selectedGroup || selectedGroup.id !== newMsg.group_id) {
-        setNotifStatus((prev) => ({
-          ...prev,
-          [newMsg.group_id]: "unread",
-        }));
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        setRefreshTrigger((prev) => prev + 1);
       }
-    };
+    }, 10000);
 
-    socket.on("receiveMessage", handleNewGroupMessage);
-    return () => {
-      socket.off("receiveMessage", handleNewGroupMessage);
-    };
+    return () => clearInterval(timer);
   }, [currentUserId, selectedGroup]);
 
-  // Lấy danh sách nhóm của tài khoản đang đăng nhập
+  // Lấy danh sách nhóm và trạng thái hasUnread trực tiếp từ DB
   useEffect(() => {
     if (!currentUserId) return;
 
@@ -68,19 +56,12 @@ export default function MyGroupsPage() {
     const loadGroups = async () => {
       try {
         const response = await fetch(
-          `${API_BASE}/api/users/${currentUserId}/groups`
+          `${API_BASE}/api/users/${currentUserId}/groups`,
+          { cache: "no-store" }
         );
         if (response.ok && isMounted) {
           const data: GroupItem[] = await response.json();
           setGroups(data);
-
-          const initialStatus: Record<number, "unread" | "read"> = {};
-          data.forEach((g) => {
-            if (g.hasUnread) {
-              initialStatus[g.id] = "unread";
-            }
-          });
-          setNotifStatus((prev) => ({ ...initialStatus, ...prev }));
         }
       } catch (error) {
         console.error("Lỗi khi tải danh sách nhóm:", error);
@@ -89,7 +70,7 @@ export default function MyGroupsPage() {
       }
     };
 
-    loadGroups();
+    void loadGroups();
 
     return () => {
       isMounted = false;
@@ -103,11 +84,11 @@ export default function MyGroupsPage() {
   const handleGroupClick = async (group: GroupItem) => {
     setSelectedGroup(group);
 
-    if (notifStatus[group.id] === "unread") {
-      setNotifStatus((prev) => ({
-        ...prev,
-        [group.id]: "read",
-      }));
+    // Chuyển chấm sang xanh ngay lập tức trên UI
+    if (group.hasUnread) {
+      setGroups((prev) =>
+        prev.map((g) => (g.id === group.id ? { ...g, hasUnread: false } : g))
+      );
     }
 
     window.dispatchEvent(new Event("clearNavbarNotif"));
@@ -123,6 +104,11 @@ export default function MyGroupsPage() {
         console.error("Lỗi cập nhật trạng thái đọc:", err);
       }
     }
+  };
+
+  const handleCloseGroupDetail = () => {
+    setSelectedGroup(null);
+    setRefreshTrigger((prev) => prev + 1);
   };
 
   const isLoading = isPending || (Boolean(currentUserId) && !hasLoaded);
@@ -168,31 +154,34 @@ export default function MyGroupsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {groups.map((group) => {
-              const status = notifStatus[group.id];
-              return (
-                <div
-                  key={group.id}
-                  onClick={() => handleGroupClick(group)}
-                  className="relative cursor-pointer"
-                >
-                  {status === "unread" && (
-                    <span className="absolute -right-1.5 -top-1.5 z-10 h-3.5 w-3.5 rounded-full border-2 border-[var(--background)] bg-[var(--danger)]" />
-                  )}
-                  {status === "read" && (
-                    <span className="absolute -right-1.5 -top-1.5 z-10 h-3.5 w-3.5 rounded-full border-2 border-[var(--background)] bg-[var(--success)]" />
-                  )}
-
-                  <GroupCard
-                    icon={<Users size={22} />}
-                    name={group.name}
-                    transactions={group.transaction_count || 0}
-                    amount={`₫${(group.total_amount || 0).toLocaleString("vi-VN")}`}
-                    members={normalizeGroupMembers(group.members)}
+            {groups.map((group) => (
+              <div
+                key={group.id}
+                onClick={() => handleGroupClick(group)}
+                className="relative cursor-pointer"
+              >
+                {/* Đỏ: có tin mới từ người khác chưa đọc | Xanh: đã đọc hoặc mình là người nhắn cuối */}
+                {group.hasUnread ? (
+                  <span
+                    title="Có tin nhắn chưa đọc"
+                    className="absolute -right-1.5 -top-1.5 z-10 h-3.5 w-3.5 rounded-full border-2 border-[var(--background)] bg-[var(--danger)] shadow-sm"
                   />
-                </div>
-              );
-            })}
+                ) : (
+                  <span
+                    title="Đã đọc"
+                    className="absolute -right-1.5 -top-1.5 z-10 h-3.5 w-3.5 rounded-full border-2 border-[var(--background)] bg-[var(--success)] shadow-sm"
+                  />
+                )}
+
+                <GroupCard
+                  icon={<Users size={22} />}
+                  name={group.name}
+                  transactions={group.transaction_count || 0}
+                  amount={`₫${(group.total_amount || 0).toLocaleString("vi-VN")}`}
+                  members={normalizeGroupMembers(group.members)}
+                />
+              </div>
+            ))}
           </div>
         )}
 
@@ -203,7 +192,7 @@ export default function MyGroupsPage() {
               <button
                 type="button"
                 aria-label="Đóng chi tiết nhóm"
-                onClick={() => setSelectedGroup(null)}
+                onClick={handleCloseGroupDetail}
                 className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text)] transition hover:bg-[var(--border)]"
               >
                 <X size={16} />
@@ -211,7 +200,7 @@ export default function MyGroupsPage() {
               <div className="mt-4">
                 <GroupDetail
                   group={selectedGroup}
-                  onClose={() => setSelectedGroup(null)}
+                  onClose={handleCloseGroupDetail}
                   onGroupUpdated={handleGroupUpdated}
                 />
               </div>

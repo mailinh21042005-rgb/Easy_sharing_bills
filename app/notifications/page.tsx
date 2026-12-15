@@ -1,45 +1,93 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell } from "pulsoicon-react";
+import { Bell, Check } from "pulsoicon-react";
 import RequireAuth from "@/components/RequireAuth";
 import UserAvatar from "@/components/UserAvatar";
 import { authClient } from "@/lib/auth-client";
 
-interface FriendRequest {
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
+
+interface FriendNotificationItem {
   sender_id: string;
   hodem?: string | null;
   tenlot?: string | null;
   ten: string;
   avatar?: string | null;
+  status?: "PENDING" | "ACCEPTED";
+  created_at?: string;
+}
+
+function formatRelativeTime(dateString?: string): string {
+  if (!dateString) return "";
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const now = new Date();
+  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+  if (diffInSeconds < 60) return "Vừa xong";
+
+  const diffInMinutes = Math.floor(diffInSeconds / 60);
+  if (diffInMinutes < 60) return `${diffInMinutes} phút trước`;
+
+  const diffInHours = Math.floor(diffInMinutes / 60);
+  const isSameDay =
+    now.getDate() === date.getDate() &&
+    now.getMonth() === date.getMonth() &&
+    now.getFullYear() === date.getFullYear();
+
+  if (diffInHours < 24 && isSameDay) return `${diffInHours} giờ trước`;
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const isYesterday =
+    yesterday.getDate() === date.getDate() &&
+    yesterday.getMonth() === date.getMonth() &&
+    yesterday.getFullYear() === date.getFullYear();
+
+  if (isYesterday) return "Hôm qua";
+
+  const diffInDays = Math.floor(diffInHours / 24);
+  if (diffInDays < 7) return `${Math.max(1, diffInDays)} ngày trước`;
+
+  return date.toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
 export default function NotificationsPage() {
-  const { data: session, isPending: isSessionPending } = authClient.useSession();
-  const [requests, setRequests] = useState<FriendRequest[]>([]);
+  const { data: session, isPending } = authClient.useSession();
+  const currentUserId = session?.user?.id ? String(session.user.id) : null;
+  const responderName = session?.user?.ten || session?.user?.name || "";
+
+  const [requests, setRequests] = useState<FriendNotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const currentUserId = session?.user.id ? String(session.user.id) : null;
 
   useEffect(() => {
-    if (isSessionPending) return;
-
-    if (!currentUserId) {
-      setRequests([]);
-      setIsLoading(false);
-      return;
-    }
-
+    if (isPending) return;
     let isMounted = true;
 
-    const loadNotifications = async () => {
-      setIsLoading(true);
+    const loadNotifications = async (showSpinner = false) => {
+      if (!currentUserId) {
+        if (isMounted) setIsLoading(false);
+        return;
+      }
+
+      if (showSpinner && isMounted) setIsLoading(true);
 
       try {
-        const res = await fetch(`/api/notifications/${currentUserId}`);
+        const res = await fetch(
+          `${API_BASE}/api/notifications/${currentUserId}`,
+          { cache: "no-store" }
+        );
         if (res.ok) {
           const data: Array<
-            Omit<FriendRequest, "sender_id"> & { sender_id: string | number }
+            Omit<FriendNotificationItem, "sender_id"> & {
+              sender_id: string | number;
+            }
           > = await res.json();
           if (isMounted) {
             setRequests(
@@ -47,8 +95,10 @@ export default function NotificationsPage() {
                 ? data.map((request) => ({
                     ...request,
                     sender_id: String(request.sender_id),
+                    status:
+                      request.status === "ACCEPTED" ? "ACCEPTED" : "PENDING",
                   }))
-                : [],
+                : []
             );
           }
         }
@@ -59,11 +109,20 @@ export default function NotificationsPage() {
       }
     };
 
-    loadNotifications();
+    void loadNotifications(true);
+
+    // Tự động đồng bộ mỗi 8 giây nếu người dùng đang mở sẵn trang Thông báo
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadNotifications(false);
+      }
+    }, 8000);
+
     return () => {
       isMounted = false;
+      clearInterval(timer);
     };
-  }, [currentUserId, isSessionPending]);
+  }, [currentUserId, isPending]);
 
   const handleRespond = async (
     senderId: string,
@@ -73,18 +132,30 @@ export default function NotificationsPage() {
     setProcessingId(senderId);
 
     try {
-      const res = await fetch("/api/friends/respond", {
+      const res = await fetch(`${API_BASE}/api/friends/respond`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sender_id: senderId,
           receiver_id: currentUserId,
           action,
+          responder_name: responderName,
         }),
       });
 
       if (res.ok) {
-        setRequests((prev) => prev.filter((req) => req.sender_id !== senderId));
+        if (action === "accepted") {
+          setRequests((prev) =>
+            prev.map((req) =>
+              req.sender_id === senderId ? { ...req, status: "ACCEPTED" } : req
+            )
+          );
+        } else {
+          setRequests((prev) =>
+            prev.filter((req) => req.sender_id !== senderId)
+          );
+        }
+        window.dispatchEvent(new Event("refreshNavbarNotif"));
       } else {
         alert("Không thể xử lý yêu cầu lúc này.");
       }
@@ -105,7 +176,7 @@ export default function NotificationsPage() {
           <div>
             <h1 className="text-2xl font-bold text-[var(--text)]">Thông báo</h1>
             <p className="text-sm text-[var(--text-muted)]">
-              Lời mời kết bạn và cập nhật nhóm của bạn
+              Lời mời kết bạn và cập nhật trong 30 ngày gần nhất
             </p>
           </div>
         </div>
@@ -129,40 +200,65 @@ export default function NotificationsPage() {
                 .filter(Boolean)
                 .join(" ");
               const isBusy = processingId === req.sender_id;
+              const isAccepted = req.status === "ACCEPTED";
 
               return (
                 <div
-                  key={req.sender_id}
+                  key={`${req.sender_id}-${req.status}`}
                   className="hud-card flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center"
                 >
                   <div className="flex items-center gap-4">
                     <UserAvatar
                       src={req.avatar}
                       name={fullName}
-                      className="h-12 w-12"
+                      className="h-12 w-12 shrink-0"
                     />
-                    <p className="text-sm text-[var(--text)]">
-                      <span className="font-semibold">{fullName}</span> đã gửi
-                      cho bạn một lời mời kết bạn.
-                    </p>
+                    <div>
+                      {isAccepted ? (
+                        <p className="text-sm text-[var(--text)]">
+                          Bạn và{" "}
+                          <span className="font-semibold">{fullName}</span> đã
+                          trở thành bạn bè.
+                        </p>
+                      ) : (
+                        <p className="text-sm text-[var(--text)]">
+                          <span className="font-semibold">{fullName}</span> đã
+                          gửi cho bạn một lời mời kết bạn.
+                        </p>
+                      )}
+                      {req.created_at && (
+                        <p className="mt-1 text-xs font-medium text-[var(--text-muted)]">
+                          {formatRelativeTime(req.created_at)}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex shrink-0 gap-2">
-                    <button
-                      disabled={isBusy}
-                      onClick={() => handleRespond(req.sender_id, "accepted")}
-                      className="rounded-xl [background:var(--button-primary)] px-4 py-2 text-sm font-semibold text-[var(--button-primary-text)] transition hover:opacity-90 disabled:opacity-50"
-                    >
-                      Chấp nhận
-                    </button>
-                    <button
-                      disabled={isBusy}
-                      onClick={() => handleRespond(req.sender_id, "rejected")}
-                      className="rounded-xl border border-[var(--border)] bg-[var(--button-secondary)] px-4 py-2 text-sm font-semibold text-[var(--button-secondary-text)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
-                    >
-                      Từ chối
-                    </button>
-                  </div>
+                  {isAccepted ? (
+                    <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-[var(--success-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--success)] sm:self-center">
+                      <Check size={14} />
+                      <span>Bạn bè</span>
+                    </span>
+                  ) : (
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleRespond(req.sender_id, "accepted")}
+                        className="rounded-xl [background:var(--button-primary)] px-4 py-2 text-sm font-semibold text-[var(--button-primary-text)] transition hover:opacity-90 disabled:opacity-50"
+                      >
+                        Chấp nhận
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleRespond(req.sender_id, "rejected")}
+                        className="rounded-xl border border-[var(--border)] bg-[var(--button-secondary)] px-4 py-2 text-sm font-semibold text-[var(--button-secondary-text)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
+                      >
+                        Từ chối
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

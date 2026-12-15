@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Search, UserPlus } from "pulsoicon-react";
+import { Check, Search, UserPlus, Users, X } from "pulsoicon-react";
 import UserAvatar from "@/components/UserAvatar";
 import { authClient } from "@/lib/auth-client";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
+
+type FriendRelationship = "NONE" | "SENT" | "RECEIVED" | "FRIENDS" | "BLOCKED";
 
 interface SearchUserResult {
   id: string;
@@ -13,6 +15,7 @@ interface SearchUserResult {
   phone?: string | null;
   username?: string | null;
   avatar?: string | null;
+  relationship: FriendRelationship;
 }
 
 interface AddFriendProps {
@@ -42,7 +45,7 @@ export default function AddFriend({ onFriendAdded }: AddFriendProps) {
     null
   );
   const [isSearching, setIsSearching] = useState(false);
-  const [isAdding, setIsAdding] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -80,12 +83,21 @@ export default function AddFriend({ onFriendAdded }: AddFriendProps) {
         data.username ||
         "Người dùng";
 
+      const relationship: FriendRelationship =
+        data.relationship === "SENT" ||
+        data.relationship === "RECEIVED" ||
+        data.relationship === "FRIENDS" ||
+        data.relationship === "BLOCKED"
+          ? data.relationship
+          : "NONE";
+
       setSearchResult({
         id: foundId,
         name: fullName,
         phone: data.dienthoai,
         username: data.username,
         avatar: toAvatarUrl(data.avatar),
+        relationship,
       });
     } catch (err: unknown) {
       setError(
@@ -97,9 +109,10 @@ export default function AddFriend({ onFriendAdded }: AddFriendProps) {
   };
 
   const handleAddFriend = async () => {
-    if (!currentUserId || !searchResult) return;
+    if (!currentUserId || !searchResult || searchResult.relationship !== "NONE")
+      return;
 
-    setIsAdding(true);
+    setIsSubmitting(true);
     setError("");
     setSuccessMessage("");
 
@@ -119,14 +132,64 @@ export default function AddFriend({ onFriendAdded }: AddFriendProps) {
         throw new Error(data.error || "Không thể gửi lời mời kết bạn.");
       }
 
-      setSuccessMessage(data.message || "Đã gửi lời mời kết bạn!");
-      setSearchResult(null);
-      setSearchQuery("");
-      onFriendAdded?.();
+      setSearchResult((prev) =>
+        prev ? { ...prev, relationship: "SENT" } : null
+      );
+      setSuccessMessage(
+        data.message || "Đã gửi lời mời kết bạn, đang chờ đối phương chấp nhận."
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Đã xảy ra lỗi.");
     } finally {
-      setIsAdding(false);
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRespond = async (action: "accepted" | "rejected") => {
+    if (
+      !currentUserId ||
+      !searchResult ||
+      searchResult.relationship !== "RECEIVED"
+    )
+      return;
+
+    setIsSubmitting(true);
+    setError("");
+    setSuccessMessage("");
+
+    try {
+      const response = await fetch(`${API_BASE}/api/friends/respond`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sender_id: searchResult.id,
+          receiver_id: currentUserId,
+          action,
+          responder_name: senderName,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Không thể xử lý lời mời kết bạn.");
+      }
+
+      if (action === "accepted") {
+        setSearchResult((prev) =>
+          prev ? { ...prev, relationship: "FRIENDS" } : null
+        );
+        setSuccessMessage("Đã chấp nhận lời mời kết bạn!");
+        onFriendAdded?.();
+      } else {
+        setSearchResult((prev) =>
+          prev ? { ...prev, relationship: "NONE" } : null
+        );
+        setSuccessMessage("Đã từ chối lời mời kết bạn.");
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Đã xảy ra lỗi.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -138,7 +201,7 @@ export default function AddFriend({ onFriendAdded }: AddFriendProps) {
       </p>
 
       <form onSubmit={handleSearch} className="mt-5 flex gap-2.5">
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search
             size={16}
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
@@ -171,7 +234,7 @@ export default function AddFriend({ onFriendAdded }: AddFriendProps) {
       )}
 
       {searchResult && (
-        <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="flex min-w-0 items-center gap-3.5">
             <UserAvatar
               src={searchResult.avatar}
@@ -190,18 +253,69 @@ export default function AddFriend({ onFriendAdded }: AddFriendProps) {
                   .filter(Boolean)
                   .join(" • ")}
               </p>
+              {searchResult.relationship === "RECEIVED" && (
+                <p className="mt-0.5 text-xs font-medium text-[var(--primary)]">
+                  Đã gửi lời mời kết bạn cho bạn
+                </p>
+              )}
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={isAdding}
-            onClick={handleAddFriend}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--button-secondary)] px-4 py-2 text-sm font-semibold text-[var(--button-secondary-text)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
-          >
-            <UserPlus size={16} />
-            <span>{isAdding ? "Đang gửi..." : "Thêm bạn"}</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {searchResult.relationship === "NONE" && (
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleAddFriend}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--button-secondary)] px-4 py-2 text-sm font-semibold text-[var(--button-secondary-text)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
+              >
+                <UserPlus size={16} />
+                <span>{isSubmitting ? "Đang gửi..." : "Thêm bạn"}</span>
+              </button>
+            )}
+
+            {searchResult.relationship === "SENT" && (
+              <span className="inline-flex cursor-default items-center rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--text-muted)]">
+                Đã gửi lời mời
+              </span>
+            )}
+
+            {searchResult.relationship === "RECEIVED" && (
+              <>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleRespond("accepted")}
+                  className="inline-flex items-center gap-1 rounded-full [background:var(--button-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--button-primary-text)] transition hover:opacity-90 disabled:opacity-50"
+                >
+                  <Check size={14} />
+                  <span>Chấp nhận</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleRespond("rejected")}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--button-secondary)] px-3.5 py-2 text-xs font-semibold text-[var(--button-secondary-text)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
+                >
+                  <X size={14} />
+                  <span>Từ chối</span>
+                </button>
+              </>
+            )}
+
+            {searchResult.relationship === "FRIENDS" && (
+              <span className="inline-flex cursor-default items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 text-sm font-semibold text-[var(--text-muted)]">
+                <Users size={16} />
+                <span>Bạn bè</span>
+              </span>
+            )}
+
+            {searchResult.relationship === "BLOCKED" && (
+              <span className="inline-flex cursor-default items-center rounded-full bg-[var(--danger-soft)] px-4 py-2 text-xs font-semibold text-[var(--danger)]">
+                Không khả dụng
+              </span>
+            )}
+          </div>
         </div>
       )}
     </div>

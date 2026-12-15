@@ -18,30 +18,92 @@ import ThemeToggle from "./ThemeToggle";
 import UserAvatar from "./UserAvatar";
 import { authClient } from "@/lib/auth-client";
 
-const NAV_ITEMS = [
+type BadgeKey = "groups" | "notifications";
+
+const NAV_ITEMS: Array<{
+  href: string;
+  label: string;
+  icon: typeof Home;
+  badgeKey?: BadgeKey;
+}> = [
   { href: "/", label: "Trang chủ", icon: Home },
-  { href: "/groups", label: "Nhóm của tôi", icon: Users, hasBadge: true },
+  { href: "/groups", label: "Nhóm của tôi", icon: Users, badgeKey: "groups" },
   { href: "/scan-bill", label: "Quét bill", icon: Receipt },
-  { href: "/notifications", label: "Thông báo", icon: Bell },
+  {
+    href: "/notifications",
+    label: "Thông báo",
+    icon: Bell,
+    badgeKey: "notifications",
+  },
   { href: "/minigames", label: "Minigame", icon: Gamepad2 },
 ];
 
 export default function Navbar() {
   const { data: session, isPending: isSessionPending } =
     authClient.useSession();
-  const [hasNewNotif, setHasNewNotif] = useState(false);
+  const [badges, setBadges] = useState<Record<BadgeKey, boolean>>({
+    groups: false,
+    notifications: false,
+  });
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
 
+  const isLoggedIn = Boolean(session?.user);
+
+  // Kiểm tra lời mời kết bạn & tin nhắn chưa đọc từ DB
   useEffect(() => {
-    const handleClearNotif = () => setHasNewNotif(false);
-    window.addEventListener("clearNavbarNotif", handleClearNotif);
-    return () =>
-      window.removeEventListener("clearNavbarNotif", handleClearNotif);
-  }, []);
+    if (!isLoggedIn) {
+      setBadges({ groups: false, notifications: false });
+      return;
+    }
+
+    let isCancelled = false;
+
+    const checkUnread = async () => {
+      try {
+        const res = await fetch("/api/notifications/unread", {
+          cache: "no-store",
+        });
+        if (!res.ok || isCancelled) return;
+        const data = await res.json();
+        setBadges({
+          groups: Boolean(data.hasUnreadGroups),
+          notifications: Boolean(data.hasUnreadNotifications),
+        });
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời
+      }
+    };
+
+    void checkUnread();
+
+    const handleClearGroups = () =>
+      setBadges((prev) => ({ ...prev, groups: false }));
+    const handleRefresh = () => {
+      void checkUnread();
+    };
+
+    window.addEventListener("clearNavbarNotif", handleClearGroups);
+    window.addEventListener("refreshNavbarNotif", handleRefresh);
+    window.addEventListener("focus", handleRefresh);
+
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void checkUnread();
+      }
+    }, 10000);
+
+    return () => {
+      isCancelled = true;
+      window.removeEventListener("clearNavbarNotif", handleClearGroups);
+      window.removeEventListener("refreshNavbarNotif", handleRefresh);
+      window.removeEventListener("focus", handleRefresh);
+      clearInterval(timer);
+    };
+  }, [isLoggedIn, pathname]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -58,7 +120,6 @@ export default function Navbar() {
 
   const userName = session?.user.ten || session?.user.name || "";
   const userAvatar = session?.user.avatar ?? session?.user.image;
-  const isLoggedIn = Boolean(session?.user);
 
   const handleLogout = async () => {
     setLogoutError("");
@@ -68,6 +129,8 @@ export default function Navbar() {
         setLogoutError(error.message || "Không thể đăng xuất.");
         return;
       }
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
       setIsDropdownOpen(false);
       router.push("/login");
       router.refresh();
@@ -94,19 +157,15 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {/* Desktop Navigation (>= 1280px) - Bọc khung viên thuốc */}
+          {/* Desktop Navigation (>= 1280px) */}
           <div className="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-sm backdrop-blur-md xl:flex">
-            {NAV_ITEMS.map(({ href, label, hasBadge }) => {
+            {NAV_ITEMS.map(({ href, label, badgeKey }) => {
               const isActive = pathname === href;
+              const showBadge = badgeKey ? badges[badgeKey] : false;
               return (
                 <Link
                   key={href}
                   href={href}
-                  onClick={() => {
-                    if (href === "/groups" || href === "/notifications") {
-                      setHasNewNotif(false);
-                    }
-                  }}
                   className={`relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition ${
                     isActive
                       ? "[background:var(--button-primary)] font-semibold text-[var(--button-primary-text)] shadow-sm"
@@ -114,7 +173,7 @@ export default function Navbar() {
                   }`}
                 >
                   {label}
-                  {hasBadge && hasNewNotif && (
+                  {showBadge && (
                     <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
                       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75" />
                       <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--danger)]" />
@@ -149,7 +208,7 @@ export default function Navbar() {
                 </button>
 
                 {isDropdownOpen && (
-                  <div className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-white py-1.5 shadow-xl dark:bg-[#14141c]">
+                  <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-[var(--border-strong)] bg-white py-2 shadow-[0_8px_30px_var(--shadow)] dark:bg-[#121218]">
                     <Link
                       href="/profile"
                       onClick={() => setIsDropdownOpen(false)}
@@ -212,19 +271,15 @@ export default function Navbar() {
         className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-[0_8px_30px_var(--shadow)] backdrop-blur-xl xl:hidden"
       >
         <div className="flex items-center justify-around">
-          {NAV_ITEMS.map(({ href, label, icon: Icon, hasBadge }) => {
+          {NAV_ITEMS.map(({ href, label, icon: Icon, badgeKey }) => {
             const isActive = pathname === href;
+            const showBadge = badgeKey ? badges[badgeKey] : false;
             return (
               <Link
                 key={href}
                 href={href}
                 aria-label={label}
                 title={label}
-                onClick={() => {
-                  if (href === "/groups" || href === "/notifications") {
-                    setHasNewNotif(false);
-                  }
-                }}
                 className={`relative flex h-11 w-11 items-center justify-center rounded-full transition ${
                   isActive
                     ? "[background:var(--button-primary)] text-[var(--button-primary-text)] shadow-[0_0_16px_var(--primary-soft)]"
@@ -232,7 +287,7 @@ export default function Navbar() {
                 }`}
               >
                 <Icon size={20} />
-                {hasBadge && hasNewNotif && (
+                {showBadge && (
                   <span className="absolute right-2 top-2 flex h-2.5 w-2.5">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75" />
                     <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--danger)]" />

@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+export type FriendRelationship =
+  | "NONE"
+  | "SENT"
+  | "RECEIVED"
+  | "FRIENDS"
+  | "BLOCKED";
+
 export async function POST(req: Request) {
   try {
     const session = await auth.api.getSession({ headers: req.headers });
@@ -12,6 +19,7 @@ export async function POST(req: Request) {
       );
     }
 
+    const currentUserId = String(session.user.id);
     const body = await req.json();
     const rawQuery = String(body.searchQuery ?? body.dienthoai ?? "").trim();
 
@@ -46,21 +54,47 @@ export async function POST(req: Request) {
       );
     }
 
-    // Chỉ trả về số điện thoại nếu người dùng thực sự tìm bằng đúng số điện thoại đó
-    const normalizedPhone = user.dienthoai?.trim() ?? null;
-    const matchedByPhone = Boolean(
-      normalizedPhone && normalizedPhone === rawQuery
-    );
+    const targetId = String(user.id);
+    if (targetId === currentUserId) {
+      return NextResponse.json(
+        { error: "Bạn không thể tự kết bạn với chính mình." },
+        { status: 400 }
+      );
+    }
+
+    // Kiểm tra quan hệ bạn bè ở cả 2 chiều
+    const records = await prisma.friend.findMany({
+      where: {
+        OR: [
+          { user_id: currentUserId, friend_id: targetId },
+          { user_id: targetId, friend_id: currentUserId },
+        ],
+      },
+      select: {
+        user_id: true,
+        friend_id: true,
+        status: true,
+      },
+    });
+
+    let relationship: FriendRelationship = "NONE";
+
+    if (records.some((r) => r.status === "ACCEPTED")) {
+      relationship = "FRIENDS";
+    } else if (records.some((r) => r.status === "BLOCKED")) {
+      relationship = "BLOCKED";
+    } else {
+      const pending = records.find((r) => r.status === "PENDING");
+      if (pending) {
+        relationship =
+          String(pending.user_id) === currentUserId ? "SENT" : "RECEIVED";
+      }
+    }
 
     return NextResponse.json({
-      id: user.id,
-      hodem: user.hodem,
-      tenlot: user.tenlot,
-      ten: user.ten,
-      name: user.name,
-      username: user.username,
-      dienthoai: matchedByPhone ? normalizedPhone : null,
+      ...user,
       avatar: user.avatar ?? user.image ?? null,
+      relationship,
     });
   } catch (error) {
     console.error("Lỗi tìm kiếm người dùng:", error);
