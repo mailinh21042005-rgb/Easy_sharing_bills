@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  searchFriends,
+  sortByName,
+  paginate,
+} from "../../../../lib/list-query";
+
+import {
+  validateListQuery,
+} from "../../../../lib/list-query-validation";
 
 export async function GET(
   req: Request,
@@ -23,9 +32,25 @@ export async function GET(
       );
     }
 
+    const { searchParams } = new URL(req.url);
+
+    const hasListQuery =
+      searchParams.has("q") ||
+      searchParams.has("sort") ||
+      searchParams.has("page");
+
+    const validation = validateListQuery(searchParams);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: "Tham số tìm kiếm không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
     const friendships = await prisma.friend.findMany({
       where: {
-        user_id: userId,
+        user_id: String(session.user.id),
         status: "ACCEPTED",
       },
       include: {
@@ -60,7 +85,22 @@ export async function GET(
       };
     });
 
-    return NextResponse.json(formatted);
+    if (!hasListQuery) {
+      return NextResponse.json(formatted);
+    }
+
+    const { q, sort, page } = validation.data;
+
+    const searched = searchFriends(formatted, q);
+
+    const sorted = sortByName(searched, sort);
+
+    const result = paginate(sorted, page);
+
+    return NextResponse.json({
+      ...result,
+      totalAvailable: formatted.length,
+    });
   } catch (error) {
     console.error("Lỗi lấy danh sách bạn bè:", error);
     return NextResponse.json(
