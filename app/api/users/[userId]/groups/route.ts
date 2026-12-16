@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  searchAndFilterGroups,
+  sortByName,
+  paginate,
+} from "../../../../../lib/list-query";
+
+import {
+  validateGroupListQuery,
+} from "../../../../../lib/list-query-validation";
 
 export async function GET(
   req: Request,
@@ -23,8 +32,25 @@ export async function GET(
       );
     }
 
+    const { searchParams } = new URL(req.url);
+
+    const hasListQuery =
+      searchParams.has("q") ||
+      searchParams.has("sort") ||
+      searchParams.has("page") ||
+      searchParams.has("role");
+
+    const validation = validateGroupListQuery(searchParams);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: "Tham số tìm kiếm không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
     const memberships = await prisma.groupMember.findMany({
-      where: { user_id: userId },
+      where: { user_id: String(session.user.id) },
       include: {
         group: {
           include: {
@@ -89,10 +115,32 @@ export async function GET(
         transaction_count: 0,
         total_amount: 0,
         hasUnread,
+        role: membership.role,
       };
     });
 
-    return NextResponse.json(formatted);
+    // tìm và lọc trước khi trả response
+    if (!hasListQuery) {
+      return NextResponse.json(formatted);
+    }
+
+    const { q, sort, page, role } = validation.data;
+
+    const filtered = searchAndFilterGroups(
+      formatted,
+      q,
+      role
+    );
+
+    const sorted = sortByName(filtered, sort);
+
+    const result = paginate(sorted, page);
+
+    return NextResponse.json({
+      ...result,
+      totalAvailable: formatted.length,
+    });
+
   } catch (error) {
     console.error("Lỗi lấy danh sách nhóm:", error);
     return NextResponse.json(

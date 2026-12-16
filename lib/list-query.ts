@@ -85,3 +85,30 @@ export function paginate<T>(
     totalPages,
   };
 }
+
+export type GroupRoleFilter = "all" | "admin" | "member";
+
+type SearchableGroup = {
+  name: string;
+  role: "ADMIN" | "MEMBER";
+};
+
+export function searchAndFilterGroups<T extends SearchableGroup>(
+  groups: T[],
+  query: string,
+  role: GroupRoleFilter
+): T[] {
+  const keyword = normalizeSearchText(query);
+
+  return groups.filter((group) => {
+    const matchesName =
+      !keyword ||
+      normalizeSearchText(group.name).includes(keyword);
+
+    const matchesRole =
+      role === "all" ||
+      group.role === role.toUpperCase();
+
+    return matchesName && matchesRole;
+  });
+}

@@ -21,3 +21,18 @@ export function validateListQuery(
     page: searchParams.get("page") ?? "1",
   });
 }
+
+const groupListQuerySchema = listQuerySchema.extend({
+  role: z.enum(["all", "admin", "member"]),
+});
+
+export function validateGroupListQuery(
+  searchParams: URLSearchParams
+) {
+  return groupListQuerySchema.safeParse({
+    q: searchParams.get("q") ?? "",
+    sort: searchParams.get("sort") ?? "default",
+    page: searchParams.get("page") ?? "1",
+    role: searchParams.get("role") ?? "all",
+  });
+}
