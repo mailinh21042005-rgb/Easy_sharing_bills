@@ -1,6 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  Suspense,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
+
+import {
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 import { Trash2, UserPlus, Users, X } from "pulsoicon-react";
 import AddFriend from "@/components/AddFriend";
 import RequireAuth from "@/components/RequireAuth";
@@ -16,6 +26,21 @@ interface FriendItem {
   username?: string | null;
 }
 
+interface FriendsListResponse {
+  items: FriendItem[];
+  total: number;
+  totalAvailable: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+interface FriendsLoadState {
+  key: string;
+  data: FriendsListResponse | null;
+  error: string;
+}
+
 function toAvatarUrl(value?: string | null): string | null {
   if (!value) return null;
   if (
@@ -29,55 +54,103 @@ function toAvatarUrl(value?: string | null): string | null {
   return null;
 }
 
-export default function FriendsPage() {
+function FriendsPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const q = searchParams.get("q") ?? "";
+  const sort = searchParams.get("sort") ?? "default";
+  const page = searchParams.get("page") ?? "1";
+
+  const queryString = new URLSearchParams({
+    q,
+    sort,
+    page,
+  }).toString();
   const { data: session, isPending } = authClient.useSession();
   const currentUserId = session?.user?.id ? String(session.user.id) : null;
 
-  const [friends, setFriends] = useState<FriendItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadState, setLoadState] =
+  useState<FriendsLoadState | null>(null);
+
   const [showAddModal, setShowAddModal] = useState(false);
-  const [removingId, setRemovingId] = useState<string | null>(null);
+
+  const [removingId, setRemovingId] =
+    useState<string | null>(null);
+
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
+  const requestKey = JSON.stringify([
+    currentUserId,
+    queryString,
+    refreshTrigger,
+  ]);
+
+  const currentResult =
+    loadState && loadState.key === requestKey
+      ? loadState
+      : null;
+
+  const data = currentResult?.data ?? null;
+  const friends = data?.items ?? [];
+  const loadError = currentResult?.error ?? "";
+  const isLoading = isPending || !currentResult;
+
   useEffect(() => {
-    if (isPending) return;
-    let isMounted = true;
+    if (isPending || !currentUserId) return;
+
+    const controller = new AbortController();
 
     const loadFriends = async () => {
-      if (!currentUserId) {
-        if (isMounted) setIsLoading(false);
-        return;
-      }
-
       try {
         const response = await fetch(
-          `${API_BASE}/api/friends/${currentUserId}`
+          `${API_BASE}/api/friends/${currentUserId}?${queryString}`,
+          {
+            signal: controller.signal,
+          }
         );
-        if (response.ok && isMounted) {
-          const data: Array<
-            Omit<FriendItem, "id"> & { id: string | number }
-          > = await response.json();
-          setFriends(
-            Array.isArray(data)
-              ? data.map((friend) => ({
-                  ...friend,
-                  id: String(friend.id),
-                }))
-              : []
+
+        if (!response.ok) {
+          throw new Error(
+            `Không thể tải danh sách bạn bè (${response.status}).`
           );
         }
+
+        const result: FriendsListResponse =
+          await response.json();
+
+        if (!controller.signal.aborted) {
+          setLoadState({
+            key: requestKey,
+            data: result,
+            error: "",
+          });
+        }
       } catch (error) {
-        console.error("Lỗi khi tải danh sách bạn bè:", error);
-      } finally {
-        if (isMounted) setIsLoading(false);
+        if (controller.signal.aborted) return;
+
+        setLoadState({
+          key: requestKey,
+          data: null,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Không thể tải danh sách bạn bè.",
+        });
       }
     };
 
-    loadFriends();
+    void loadFriends();
+
     return () => {
-      isMounted = false;
+      controller.abort();
     };
-  }, [currentUserId, isPending, refreshTrigger]);
+  }, [
+    currentUserId,
+    isPending,
+    queryString,
+    requestKey,
+  ]);
 
   const handleRemoveFriend = async (friendId: string, friendName: string) => {
     if (!currentUserId) return;
@@ -97,7 +170,7 @@ export default function FriendsPage() {
       });
 
       if (response.ok) {
-        setFriends((prev) => prev.filter((f) => f.id !== friendId));
+        setRefreshTrigger((prev) => prev + 1);
       } else {
         const data = await response.json();
         alert(data.error || "Không thể hủy kết bạn lúc này.");
@@ -108,6 +181,42 @@ export default function FriendsPage() {
       setRemovingId(null);
     }
   };
+
+  function handleSearch(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    const formData = new FormData(event.currentTarget);
+
+    const params = new URLSearchParams({
+      q: String(formData.get("q") ?? "").trim(),
+      sort: String(formData.get("sort") ?? "default"),
+      page: "1",
+    });
+
+    router.push(`/friends?${params.toString()}`, {
+      scroll: false,
+    });
+  }
+
+  function handleReset() {
+    router.push("/friends", {
+      scroll: false,
+    });
+  }
+
+  function handlePageChange(nextPage: number) {
+    const params = new URLSearchParams({
+      q,
+      sort,
+      page: String(nextPage),
+    });
+
+    router.push(`/friends?${params.toString()}`, {
+      scroll: false,
+    });
+  }
 
   return (
     <RequireAuth>
@@ -122,7 +231,7 @@ export default function FriendsPage() {
                 Bạn bè
               </h1>
               <p className="mt-1 text-sm text-[var(--text-muted)]">
-                Danh sách bạn bè hiện tại ({friends.length})
+                Danh sách bạn bè hiện tại {data ? ` (${data.totalAvailable})` : ""}
               </p>
             </div>
           </div>
@@ -137,11 +246,87 @@ export default function FriendsPage() {
           </button>
         </div>
 
+        <form
+          key={JSON.stringify([q, sort])}
+          onSubmit={handleSearch}
+          className="hud-card mb-6 flex flex-wrap items-end gap-3 rounded-2xl p-4"
+        >
+          <div className="min-w-0 flex-1 basis-56">
+            <label
+              htmlFor="friend-search"
+              className="mb-2 block text-sm font-medium text-[var(--text)]"
+            >
+              Tìm kiếm bạn bè
+            </label>
+
+            <input
+              id="friend-search"
+              name="q"
+              type="search"
+              defaultValue={q}
+              maxLength={100}
+              placeholder="Nhập tên hoặc username..."
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text)]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="friend-sort"
+              className="mb-2 block text-sm font-medium text-[var(--text)]"
+            >
+              Sắp xếp
+            </label>
+
+            <select
+              id="friend-sort"
+              name="sort"
+              defaultValue={sort}
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text)]"
+            >
+              <option value="default">Mặc định</option>
+              <option value="az">Tên A–Z</option>
+              <option value="za">Tên Z–A</option>
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            className="rounded-xl [background:var(--button-primary)] px-5 py-3 text-sm font-semibold text-[var(--button-primary-text)]"
+          >
+            Tìm kiếm
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="rounded-xl border border-[var(--border)] px-5 py-3 text-sm text-[var(--text)]"
+          >
+            Đặt lại
+          </button>
+        </form>
+
+        {!isLoading && data && (
+          <p
+            role="status"
+            className="mb-4 text-sm text-[var(--text-muted)]"
+          >
+            Tìm thấy {data.total} kết quả
+          </p>
+        )}
+
         {isLoading ? (
           <div className="py-20 text-center text-sm text-[var(--text-muted)]">
             Đang tải danh sách bạn bè...
           </div>
-        ) : friends.length === 0 ? (
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="hud-card rounded-3xl py-12 text-center text-[var(--danger)]"
+          >
+            {loadError}
+          </div>
+        ) : data?.totalAvailable === 0 ? (
           <div className="hud-card rounded-3xl py-20 text-center">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--icon-background)] text-[var(--icon-color)]">
               <Users size={28} />
@@ -152,6 +337,16 @@ export default function FriendsPage() {
             <p className="mt-2 text-sm text-[var(--text-muted)]">
               Bấm &ldquo;Thêm bạn bè&rdquo; để tìm kiếm qua số điện thoại hoặc
               username.
+            </p>
+          </div>
+        ) : friends.length === 0 ? (
+          <div className="hud-card rounded-3xl py-12 text-center">
+            <h3 className="font-medium text-[var(--text)]">
+              Không tìm thấy bạn bè phù hợp
+            </h3>
+
+            <p className="mt-2 text-sm text-[var(--text-muted)]">
+              Hãy thử từ khóa khác hoặc đặt lại bộ lọc.
             </p>
           </div>
         ) : (
@@ -194,6 +389,34 @@ export default function FriendsPage() {
           </div>
         )}
 
+        {!isLoading &&
+          data &&
+          data.totalPages > 1 && (
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+              <button
+                type="button"
+                disabled={data.page <= 1}
+                onClick={() => handlePageChange(data.page - 1)}
+                className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm text-[var(--text)] disabled:opacity-40"
+              >
+                Trang trước
+              </button>
+
+              <span className="text-sm text-[var(--text-muted)]">
+                Trang {data.page}/{data.totalPages}
+              </span>
+
+              <button
+                type="button"
+                disabled={data.page >= data.totalPages}
+                onClick={() => handlePageChange(data.page + 1)}
+                className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm text-[var(--text)] disabled:opacity-40"
+              >
+                Trang sau
+              </button>
+            </div>
+          )}
+
         {/* Modal Thêm bạn bè */}
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
@@ -219,5 +442,19 @@ export default function FriendsPage() {
         )}
       </main>
     </RequireAuth>
+  );
+}
+
+export default function FriendsPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="py-20 text-center text-[var(--text-muted)]">
+          Đang tải danh sách bạn bè...
+        </p>
+      }
+    >
+      <FriendsPageContent />
+    </Suspense>
   );
 }
