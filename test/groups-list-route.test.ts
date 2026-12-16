@@ -185,4 +185,38 @@ describe("Groups List API", () => {
     expect(response.status).toBe(400);
     expect(mockFindMany).not.toHaveBeenCalled();
   });
+
+  it("searches, filters and sorts before pagination", async () => {
+    const matchingGroups = Array.from(
+      { length: 13 },
+      (_, index) => ({
+        ...mockMemberships[0],
+        group: {
+          ...mockMemberships[0].group,
+          id: index + 1,
+          name: `Nhóm Web ${String(index + 1).padStart(2, "0")}`,
+        },
+      })
+    ).reverse();
+
+    mockFindMany.mockResolvedValue([
+      ...matchingGroups,
+      mockMemberships[1],
+      mockMemberships[2],
+    ]);
+
+    const response = await request(
+      "?q=web&role=admin&sort=az&page=2"
+    );
+
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.totalAvailable).toBe(15);
+    expect(body.total).toBe(13);
+    expect(body.totalPages).toBe(2);
+    expect(body.page).toBe(2);
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0].id).toBe(13);
+  });
 });

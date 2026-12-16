@@ -99,6 +99,25 @@ function MyGroupsPageContent() {
   const loadError = currentResult?.error ?? "";
   const isLoading = isPending || !currentResult;
 
+  const actualPage = data?.page;
+
+  useEffect(() => {
+    if (
+      actualPage === undefined ||
+      String(actualPage) === page
+    ) {
+      return;
+    }
+
+    const params = new URLSearchParams(queryString);
+
+    params.set("page", String(actualPage));
+
+    router.replace(`/groups?${params.toString()}`, {
+      scroll: false,
+    });
+  }, [actualPage, page, queryString, router]);
+
   // Tự kiểm tra tin nhắn chưa đọc từ DB định kỳ khi đang ở trang Nhóm
   useEffect(() => {
     if (!currentUserId || selectedGroup) return;
@@ -121,6 +140,7 @@ function MyGroupsPageContent() {
     const controller = new AbortController();
 
     const loadGroups = async () => {
+      let responseStatus: number | undefined; // cho phép giữ kết quả cũ khi gặp lỗi mạng
       try {
         const response = await fetch(
           `${API_BASE}/api/users/${currentUserId}/groups?${queryString}`,
@@ -130,9 +150,13 @@ function MyGroupsPageContent() {
           }
         );
 
+        responseStatus = response.status;
+
         if (!response.ok) {
           throw new Error(
-            `Không thể tải danh sách nhóm (${response.status}).`
+            response.status === 400
+              ? "Tham số tìm kiếm không hợp lệ. Hãy đặt lại bộ lọc."
+              : `Không thể tải danh sách nhóm (${response.status}).`
           );
         }
 
@@ -149,14 +173,25 @@ function MyGroupsPageContent() {
       } catch (error) {
         if (controller.signal.aborted) return;
 
-        setLoadState({
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Không thể tải danh sách nhóm.";
+
+        const canKeepData =
+          responseStatus === undefined ||
+          responseStatus >= 500;
+
+        setLoadState((prev) => ({
           key: requestKey,
-          data: null,
-          error:
-            error instanceof Error
-              ? error.message
-              : "Không thể tải danh sách nhóm.",
-        });
+
+          data:
+            canKeepData && prev?.key === requestKey
+              ? prev.data
+              : null,
+
+          error: message,
+        }));
       }
     };
 
@@ -377,11 +412,21 @@ function MyGroupsPageContent() {
           </p>
         )}
 
+        {loadError && data && (
+          <p
+            role="status"
+            className="mb-4 text-sm text-[var(--danger)]"
+          >
+            Chưa thể cập nhật danh sách nhóm.
+            Đang hiển thị dữ liệu đã tải trước đó.
+          </p>
+        )}
+
         {isLoading ? (
           <div className="py-20 text-center text-[var(--text-muted)]">
             Đang tải danh sách nhóm...
           </div>
-        ) : loadError ? (
+        ) : loadError && !data ? (
           <div
             role="alert"
             className="hud-card rounded-3xl py-12 text-center text-[var(--danger)]"

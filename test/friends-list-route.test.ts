@@ -147,4 +147,34 @@ describe("Friends List API", () => {
     expect(response.status).toBe(400);
     expect(mockFindMany).not.toHaveBeenCalled();
   });
+
+  it("returns the second page of matching friends", async () => {
+    mockFindMany.mockResolvedValue(
+      Array.from({ length: 13 }, (_, index) => ({
+        friend: {
+          ...mockFriends[0].friend,
+          id: `friend-${index + 1}`,
+        },
+      }))
+    );
+
+    const response = await request("?page=2");
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.total).toBe(13);
+    expect(body.totalPages).toBe(2);
+    expect(body.page).toBe(2);
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0].id).toBe("friend-13");
+  });
+
+  it("clamps a requested page to the last page", async () => {
+    const response = await request("?page=100");
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.page).toBe(1);
+    expect(body.totalPages).toBe(1);
+  });
 });

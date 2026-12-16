@@ -5,6 +5,7 @@ import {
   useEffect,
   useState,
   type FormEvent,
+  type MouseEvent,
 } from "react";
 
 import {
@@ -96,6 +97,25 @@ function FriendsPageContent() {
   const loadError = currentResult?.error ?? "";
   const isLoading = isPending || !currentResult;
 
+  const actualPage = data?.page;
+
+  useEffect(() => {
+    if (
+      actualPage === undefined ||
+      String(actualPage) === page
+    ) {
+      return;
+    }
+
+    const params = new URLSearchParams(queryString);
+
+    params.set("page", String(actualPage));
+
+    router.replace(`/friends?${params.toString()}`, {
+      scroll: false,
+    });
+  }, [actualPage, page, queryString, router]);
+
   useEffect(() => {
     if (isPending || !currentUserId) return;
 
@@ -112,7 +132,9 @@ function FriendsPageContent() {
 
         if (!response.ok) {
           throw new Error(
-            `Không thể tải danh sách bạn bè (${response.status}).`
+            response.status === 400
+              ? "Tham số tìm kiếm không hợp lệ. Hãy đặt lại bộ lọc."
+              : `Không thể tải danh sách bạn bè (${response.status}).`
           );
         }
 
@@ -200,7 +222,11 @@ function FriendsPageContent() {
     });
   }
 
-  function handleReset() {
+  function handleReset(
+    event: MouseEvent<HTMLButtonElement>
+  ) {
+    event.currentTarget.form?.reset();
+
     router.push("/friends", {
       scroll: false,
     });
