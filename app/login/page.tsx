@@ -149,7 +149,7 @@ function LoginForm() {
       } else {
         // Kiểm tra role từ database để điều hướng
         const path = await getLoginRedirectPath();
-        router.replace(path);
+        window.location.href = path;
       }
 
       router.refresh();
