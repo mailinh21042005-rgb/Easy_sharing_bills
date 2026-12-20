@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   billItemCreate: vi.fn(),
   billParticipantCreate: vi.fn(),
   billItemShareCreateMany: vi.fn(),
+  createBillCreatedNotifications: vi.fn(),
   transaction: vi.fn(),
 }));
 
@@ -33,6 +34,10 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
+vi.mock("@/lib/bill-notifications", () => ({
+  createBillCreatedNotifications: mocks.createBillCreatedNotifications,
+}));
+
 import { GET, POST } from "../app/api/bills/route";
 
 function createPostRequest(body: unknown) {
@@ -49,77 +54,19 @@ describe("/api/bills", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-20T05:00:00.000Z")); // 12:00 trưa 20/12/2026 giờ VN
     mocks.transaction.mockImplementation(
-        async (cb: (tx: unknown) => Promise<unknown>) =>
+      async (cb: (tx: unknown) => Promise<unknown>) =>
         cb({
-            bill: { create: mocks.billCreate },
-            billItem: { create: mocks.billItemCreate },
-            billParticipant: { create: mocks.billParticipantCreate },
-            billItemShare: { createMany: mocks.billItemShareCreateMany },
+          bill: { create: mocks.billCreate },
+          billItem: { create: mocks.billItemCreate },
+          billParticipant: { create: mocks.billParticipantCreate },
+          billItemShare: { createMany: mocks.billItemShareCreateMany },
         })
     );
-    });
+  });
 
-    afterEach(() => {
+  afterEach(() => {
     vi.useRealTimers();
-    });
-
-  it("trả về 400 nếu dueDate là ngày trong quá khứ theo giờ Việt Nam (kể cả khi qua nửa đêm VN)", async () => {
-    mocks.getSession.mockResolvedValue({ user: { id: "u1" } });
-
-    // Ngày hôm qua (19/12/2026)
-    const resYesterday = await POST(
-        createPostRequest({
-        title: "Ăn trưa",
-        grandTotal: 100000,
-        dueDate: "2026-12-19",
-        })
-    );
-    const dataYesterday = await resYesterday.json();
-
-    expect(resYesterday.status).toBe(400);
-    expect(dataYesterday.error).toBe(
-        "Hạn chuyển tiền không được là ngày trong quá khứ."
-    );
-
-    // 17:30 UTC ngày 20/12 = 00:30 sáng ngày 21/12 giờ VN -> 20/12 đã là quá khứ
-    vi.setSystemTime(new Date("2026-12-20T17:30:00.000Z"));
-    const resMidnightVN = await POST(
-        createPostRequest({
-        title: "Ăn trưa",
-        grandTotal: 100000,
-        dueDate: "2026-12-20",
-        })
-    );
-
-    expect(resMidnightVN.status).toBe(400);
-    expect(mocks.transaction).not.toHaveBeenCalled();
-    });
-
-    it("cho phép đặt dueDate là hôm nay theo giờ Việt Nam", async () => {
-    mocks.getSession.mockResolvedValue({ user: { id: "u1" } });
-    const expectedDueDate = new Date("2026-12-20T23:59:59+07:00");
-
-    mocks.billCreate.mockResolvedValue({
-        id: 104,
-        title: "Trà sữa",
-        grand_total: 50000,
-        group_id: null,
-        due_date: expectedDueDate,
-        created_at: new Date("2026-12-20T05:00:00.000Z"),
-    });
-
-    const res = await POST(
-        createPostRequest({
-        title: "Trà sữa",
-        grandTotal: 50000,
-        dueDate: "2026-12-20",
-        })
-    );
-    const data = await res.json();
-
-    expect(res.status).toBe(201);
-    expect(data.dueDate).toBe(expectedDueDate.toISOString());
-    });
+  });
 
   it("trả về 401 nếu chưa đăng nhập khi POST", async () => {
     mocks.getSession.mockResolvedValue(null);
@@ -132,6 +79,7 @@ describe("/api/bills", () => {
     expect(res.status).toBe(401);
     expect(data.error).toBe("Bạn chưa đăng nhập.");
     expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.createBillCreatedNotifications).not.toHaveBeenCalled();
   });
 
   it("trả về 400 nếu dueDate không hợp lệ (VD: 2026-02-30)", async () => {
@@ -149,6 +97,65 @@ describe("/api/bills", () => {
     expect(res.status).toBe(400);
     expect(data.error).toBe("Ngày hạn chuyển tiền không hợp lệ.");
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("trả về 400 nếu dueDate là ngày trong quá khứ theo giờ Việt Nam (kể cả khi qua nửa đêm VN)", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "u1" } });
+
+    const resYesterday = await POST(
+      createPostRequest({
+        title: "Ăn trưa",
+        grandTotal: 100000,
+        dueDate: "2026-12-19",
+      })
+    );
+    const dataYesterday = await resYesterday.json();
+
+    expect(resYesterday.status).toBe(400);
+    expect(dataYesterday.error).toBe(
+      "Hạn chuyển tiền không được là ngày trong quá khứ."
+    );
+
+    // 17:30 UTC ngày 20/12 = 00:30 sáng ngày 21/12 giờ VN -> 20/12 đã là quá khứ
+    vi.setSystemTime(new Date("2026-12-20T17:30:00.000Z"));
+    const resMidnightVN = await POST(
+      createPostRequest({
+        title: "Ăn trưa",
+        grandTotal: 100000,
+        dueDate: "2026-12-20",
+      })
+    );
+
+    expect(resMidnightVN.status).toBe(400);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("cho phép đặt dueDate là hôm nay theo giờ Việt Nam", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "u1", ten: "Lam" } });
+    const expectedDueDate = new Date("2026-12-20T23:59:59+07:00");
+
+    mocks.billCreate.mockResolvedValue({
+      id: 104,
+      title: "Trà sữa",
+      grand_total: 50000,
+      group_id: null,
+      due_date: expectedDueDate,
+      created_at: new Date("2026-12-20T05:00:00.000Z"),
+    });
+
+    const res = await POST(
+      createPostRequest({
+        title: "Trà sữa",
+        grandTotal: 50000,
+        dueDate: "2026-12-20",
+      })
+    );
+    const data = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(data.dueDate).toBe(expectedDueDate.toISOString());
+    expect(data.notifiedUsersCount).toBe(0);
+    expect(mocks.createBillCreatedNotifications).not.toHaveBeenCalled();
   });
 
   it("trả về 403 nếu người gửi không phải thành viên của nhóm", async () => {
@@ -169,13 +176,17 @@ describe("/api/bills", () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it("lưu bill nhóm: liên kết đúng user_id thành viên nhóm, chuyển dueDate sang cuối ngày VN và tính lại tiền theo tỷ lệ giảm giá ở server", async () => {
-    mocks.getSession.mockResolvedValue({ user: { id: "u1" } });
-    mocks.groupMemberFindUnique.mockResolvedValue({ user_id: "u1" });
+  it("lưu bill nhóm: liên kết đúng user_id, tính lại tiền và chỉ gửi thông báo cho thành viên khác (không tự gửi cho người tạo)", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "u1", ten: "Lam" } });
+    mocks.groupMemberFindUnique.mockResolvedValue({
+      user_id: "u1",
+      group: { name: "Ăn lẩu" },
+    });
     mocks.groupMemberFindMany.mockResolvedValue([
       { user_id: "u1" },
       { user_id: "u2" },
     ]);
+    mocks.createBillCreatedNotifications.mockResolvedValue(1);
 
     const expectedDueDate = new Date("2026-12-25T23:59:59+07:00");
     const createdAt = new Date("2026-12-20T12:00:00.000Z");
@@ -223,7 +234,7 @@ describe("/api/bills", () => {
           },
         ],
         participants: [
-          { id: "u1", userId: "u1", name: "Lam", finalTotal: 1 }, // Gửi sai giá để kiểm tra server tự tính lại
+          { id: "u1", userId: "u1", name: "Lam", finalTotal: 1 },
           { id: "u2", userId: "u2", name: "Minh", finalTotal: 1 },
           { id: "guest-1", userId: null, name: "Khách", finalTotal: 1 },
           { id: "fake-1", userId: "u999", name: "Người ngoài", finalTotal: 1 },
@@ -297,6 +308,18 @@ describe("/api/bills", () => {
       ],
     });
 
+    // Kiểm tra chỉ gửi thông báo cho u2, KHÔNG tự gửi cho người tạo u1
+    expect(mocks.createBillCreatedNotifications).toHaveBeenCalledTimes(1);
+    expect(mocks.createBillCreatedNotifications).toHaveBeenCalledWith({
+      billId: 101,
+      title: "Lẩu Thái (+1 món)",
+      groupId: 7,
+      groupName: "Ăn lẩu",
+      creatorName: "Lam",
+      dueDate: expectedDueDate,
+      recipients: [{ userId: "u2", totalOwed: 135000 }],
+    });
+
     expect(data).toEqual({
       id: "101",
       createdAt: "2026-12-20T12:00:00.000Z",
@@ -307,11 +330,58 @@ describe("/api/bills", () => {
       itemCount: 2,
       groupId: 7,
       linkedUsersCount: 2,
+      notifiedUsersCount: 1,
     });
   });
 
+  it("không tự gửi thông báo BILL_CREATED khi người tạo tự chia hóa đơn cho chính mình", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "u1", ten: "Lam" } });
+    mocks.billCreate.mockResolvedValue({
+      id: 105,
+      title: "Cà phê sáng",
+      grand_total: 50000,
+      group_id: null,
+      due_date: null,
+      created_at: new Date("2026-12-20T05:00:00.000Z"),
+    });
+    mocks.billItemCreate.mockResolvedValue({ id: 40 });
+    mocks.billParticipantCreate.mockResolvedValue({ id: 50 });
+    mocks.billItemShareCreateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(
+      createPostRequest({
+        title: "Cà phê sáng",
+        itemsSum: 50000,
+        grandTotal: 50000,
+        groupId: null,
+        dueDate: null,
+        items: [
+          {
+            id: "item-1",
+            name: "Cà phê đen",
+            quantity: 1,
+            unitPrice: 50000,
+            totalPrice: 50000,
+          },
+        ],
+        participants: [{ id: "u1", userId: "u1", name: "Lam" }],
+        assignments: {
+          "item-1": { u1: 1 },
+        },
+      })
+    );
+
+    const data = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(data.amount).toBe(50000);
+    expect(data.linkedUsersCount).toBe(1);
+    expect(data.notifiedUsersCount).toBe(0);
+    expect(mocks.createBillCreatedNotifications).not.toHaveBeenCalled();
+  });
+
   it("khi chia lẻ (không chọn nhóm) chỉ gắn user_id cho người tạo và trả amount = 0 nếu không chịu tiền", async () => {
-    mocks.getSession.mockResolvedValue({ user: { id: "u1" } });
+    mocks.getSession.mockResolvedValue({ user: { id: "u1", ten: "Lam" } });
     mocks.billCreate.mockResolvedValue({
       id: 102,
       title: "Cà phê",
@@ -367,6 +437,8 @@ describe("/api/bills", () => {
     expect(data.linkedUsersCount).toBe(1);
     expect(data.amount).toBe(0);
     expect(data.dueDate).toBeNull();
+    expect(data.notifiedUsersCount).toBe(0);
+    expect(mocks.createBillCreatedNotifications).not.toHaveBeenCalled();
   });
 
   it("GET trả đúng số tiền riêng, nhóm và hạn trả theo góc nhìn từng thành viên", async () => {

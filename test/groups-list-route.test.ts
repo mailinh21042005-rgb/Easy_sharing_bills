@@ -6,9 +6,10 @@ import {
   vi,
 } from "vitest";
 
-const { mockGetSession, mockFindMany } = vi.hoisted(() => ({
+const { mockGetSession, mockFindMany, mockGroupBy } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
   mockFindMany: vi.fn(),
+  mockGroupBy: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -23,6 +24,9 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     groupMember: {
       findMany: mockFindMany,
+    },
+    bill: {
+      groupBy: mockGroupBy,
     },
   },
 }));
@@ -90,6 +94,7 @@ describe("Groups List API", () => {
     });
 
     mockFindMany.mockResolvedValue(mockMemberships);
+    mockGroupBy.mockResolvedValue([]);
   });
 
   it("returns the legacy array without query parameters", async () => {
