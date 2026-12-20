@@ -22,6 +22,17 @@ export interface ParsedBillData {
 export interface Participant {
   id: string;
   name: string;
+  /** User.id trong DB nếu là thành viên nhóm hoặc tài khoản đăng nhập; null nếu thêm thủ công */
+  userId?: string | null;
+  avatar?: string | null;
+  role?: string | null;
+}
+
+export interface GroupOption {
+  id: number;
+  name: string;
+  memberCount: number;
+  role?: string;
 }
 
 /** Lưu số khẩu phần của từng người cho mỗi món: { [itemId]: { [memberId]: portion } } */
@@ -51,6 +62,26 @@ export interface SplitCalculationResult {
 
 export function formatVND(amount: number): string {
   return `₫${Math.round(amount).toLocaleString("vi-VN")}`;
+}
+
+export function getLocalDateInputValue(offsetDays = 0): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function formatDueDateVN(dateStr: string): string {
+  if (!dateStr) return "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString("vi-VN");
 }
 
 export function calculateExtraDiscountAmount(

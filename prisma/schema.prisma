@@ -130,6 +130,7 @@ model Bill {
   items_sum   Int      @default(0) // Tổng tiền các món trước giảm giá/phụ phí
   grand_total Int      // Tổng thanh toán cuối cùng trên hóa đơn (VNĐ)
   created_by  String
+  due_date    DateTime?
   group_id    Int?     // Cho phép null nếu chia lẻ không thuộc nhóm cố định
   created_at  DateTime @default(now())
 

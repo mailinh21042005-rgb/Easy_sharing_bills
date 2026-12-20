@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, Send, Settings } from "pulsoicon-react";
+import { MessageCircle, Send, Settings, Receipt } from "pulsoicon-react";
 import { authClient } from "@/lib/auth-client";
 import ChatBubble, { ChatMessageItem } from "./ChatBubble";
 import UserAvatar from "./UserAvatar";
@@ -477,12 +478,20 @@ export default function GroupDetail({
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
+          <Link
+            href={`/scan-bill?groupId=${group.id}`}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-(--primary-soft) px-3 py-1.5 text-sm font-medium text-(--primary) transition hover:opacity-85"
+          >
+            <Receipt size={15} />
+            <span>Quét bill</span>
+          </Link>
+
           <button
             type="button"
             onClick={() =>
               setViewMode(viewMode === "chat" ? "settings" : "chat")
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-soft)] px-3 py-1.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--border)]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-(--surface-soft) px-3 py-1.5 text-sm font-medium text-(--text) transition hover:bg-(--border)"
           >
             {viewMode === "chat" ? (
               <>
