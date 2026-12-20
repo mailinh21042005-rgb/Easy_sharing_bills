@@ -22,6 +22,11 @@ enum FriendStatus {
   BLOCKED
 }
 
+enum NotificationType {
+  BILL_CREATED
+  BILL_DUE_REMINDER
+}
+
 model Role {
   id        Int    @id @default(autoincrement())
   role_name String @unique @db.VarChar(50)
@@ -65,6 +70,8 @@ model User {
   sessions      Session[]
   accounts      Account[]
 
+  notifications Notification[]
+
   @@map("Users")
 }
 
@@ -78,6 +85,8 @@ model Group {
   members  GroupMember[]
   messages ChatMessage[]
   bills    Bill[]
+
+  notifications Notification[]
 
   @@map("Groups")
 }
@@ -139,6 +148,9 @@ model Bill {
   items        BillItem[]
   participants BillParticipant[]
 
+  notifications Notification[]    //thông báo due date của bill
+
+  @@index([due_date])
   @@index([created_by])
   @@index([group_id])
   @@map("Bills")
@@ -237,4 +249,27 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+model Notification {
+  id         Int              @id @default(autoincrement())
+  user_id    String
+  bill_id    Int?
+  group_id   Int?
+  type       NotificationType
+  title      String           @db.VarChar(150)
+  message    String           @db.VarChar(500)
+  amount     Int?
+  due_date   DateTime?
+  is_read    Boolean          @default(false)
+  created_at DateTime         @default(now())
+
+  user  User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  bill  Bill?  @relation(fields: [bill_id], references: [id], onDelete: Cascade)
+  group Group? @relation(fields: [group_id], references: [id], onDelete: SetNull)
+
+  @@unique([user_id, bill_id, type])
+  @@index([user_id, is_read])
+  @@index([bill_id, type])
+  @@map("Notifications")
 }

@@ -454,20 +454,20 @@ export default function GroupDetail({
   return (
     <div className="flex h-[80vh] flex-col overflow-hidden">
       {/* Header */}
-      <div className="mb-2 flex items-center justify-between border-b border-[var(--border)] pb-4">
+      <div className="mb-2 flex items-center justify-between border-b border-(--border) pb-4">
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-bold text-[var(--text)]">
+          <h2 className="truncate text-xl font-bold text-(--text)">
             {group.name}
           </h2>
-          <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+          <div className="mt-0.5 flex items-center gap-2 text-xs text-(--text-muted)">
             <span>{group.members?.length || 1} thành viên</span>
             {viewMode === "chat" && (
               <span className="inline-flex items-center gap-1">
                 <span
                   className={`h-2 w-2 rounded-full ${
                     isRealtimeConnected
-                      ? "bg-[var(--success)]"
-                      : "bg-[var(--warning)]"
+                      ? "bg-(--success)"
+                      : "bg-(--warning)"
                   }`}
                 />
                 <span>
@@ -515,14 +515,14 @@ export default function GroupDetail({
             <div
               ref={chatContainerRef}
               onScroll={handleChatScroll}
-              className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden rounded-xl bg-[var(--background)] p-2 sm:p-4"
+              className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden rounded-xl bg-(--background) p-2 sm:p-4"
             >
               {isLoadingChat ? (
-                <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
+                <p className="mt-4 text-center text-sm text-(--text-muted)">
                   Đang tải lịch sử trò chuyện...
                 </p>
               ) : chatHistory.length === 0 ? (
-                <p className="mt-4 text-center text-sm text-[var(--text-muted)]">
+                <p className="mt-4 text-center text-sm text-(--text-muted)">
                   Chưa có tin nhắn nào. Bắt đầu trò chuyện!
                 </p>
               ) : (
@@ -541,7 +541,7 @@ export default function GroupDetail({
               <button
                 type="button"
                 onClick={() => scrollToBottom("smooth")}
-                className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full [background:var(--button-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--button-primary-text)] shadow-lg transition hover:opacity-90"
+                className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full [background:var(--button-primary)] px-3.5 py-1.5 text-xs font-semibold text-(--button-primary-text) shadow-lg transition hover:opacity-90"
               >
                 ↓ Tin nhắn mới
               </button>
@@ -551,7 +551,7 @@ export default function GroupDetail({
           {chatError && (
             <p
               role="alert"
-              className="mt-2 rounded-xl bg-[var(--danger-soft)] px-3 py-1.5 text-xs font-medium text-[var(--danger)]"
+              className="mt-2 rounded-xl bg-(--danger-soft) px-3 py-1.5 text-xs font-medium text-(--danger)"
             >
               {chatError}
             </p>
@@ -559,7 +559,7 @@ export default function GroupDetail({
 
           <form
             onSubmit={handleSendMessage}
-            className="mt-3 flex items-end gap-2 border-t border-[var(--border)] pt-4"
+            className="mt-3 flex items-end gap-2 border-t border-(--border) pt-4"
           >
             <textarea
               ref={textareaRef}
@@ -569,13 +569,13 @@ export default function GroupDetail({
               disabled={isSending}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={handleTextareaKeyDown}
-              className="min-w-0 flex-1 resize-none rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm leading-5 text-[var(--text)] shadow-sm outline-none transition focus:border-[var(--primary)] disabled:opacity-60"
+              className="min-w-0 flex-1 resize-none rounded-2xl border border-(--border) bg-(--surface) px-4 py-2.5 text-sm leading-5 text-(--text) shadow-sm outline-none transition focus:border-(--primary) disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={isSending || !message.trim()}
               aria-label="Gửi tin nhắn"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full [background:var(--button-primary)] text-[var(--button-primary-text)] shadow-md transition hover:opacity-85 disabled:opacity-50"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full [background:var(--button-primary)] text-(--button-primary-text) shadow-md transition hover:opacity-85 disabled:opacity-50"
             >
               <Send size={17} />
             </button>
@@ -586,24 +586,24 @@ export default function GroupDetail({
       {/* Màn hình quản lý nhóm */}
       {viewMode === "settings" && (
         <div className="flex-1 space-y-6 overflow-y-auto py-2">
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4">
+          <div className="rounded-2xl border border-(--border) bg-(--surface-soft) p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-semibold text-[var(--text)]">
+              <h3 className="font-semibold text-(--text)">
                 Thành viên ({members.length})
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAddMember(!showAddMember)}
-                className="text-sm text-[var(--primary)]"
+                className="text-sm text-(--primary)"
               >
                 {showAddMember ? "Đóng" : "+ Thêm mới"}
               </button>
             </div>
 
             {showAddMember && (
-              <div className="mb-4 space-y-2 border-b border-[var(--border)] pb-4">
+              <div className="mb-4 space-y-2 border-b border-(--border) pb-4">
                 {availableFriends.length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="text-xs text-(--text-muted)">
                     Không còn bạn bè nào chưa vào nhóm.
                   </p>
                 ) : (
@@ -618,14 +618,14 @@ export default function GroupDetail({
                           name={friend.name}
                           className="h-8 w-8 text-xs"
                         />
-                        <span className="truncate text-sm text-[var(--text)]">
+                        <span className="truncate text-sm text-(--text)">
                           {friend.name}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleAddMember(friend)}
-                        className="rounded bg-[var(--primary-soft)] px-3 py-1 text-xs text-[var(--primary)] transition hover:opacity-80"
+                        className="rounded bg-(--primary-soft) px-3 py-1 text-xs text-(--primary) transition hover:opacity-80"
                       >
                         Thêm
                       </button>
@@ -646,7 +646,7 @@ export default function GroupDetail({
                         name={m.name}
                         className="h-8 w-8 text-xs"
                       />
-                      <span className="text-sm text-[var(--text)]">
+                      <span className="text-sm text-(--text)">
                         {m.name} {memberIsAdmin && "(Admin)"}
                       </span>
                     </div>
@@ -654,7 +654,7 @@ export default function GroupDetail({
                       <button
                         type="button"
                         onClick={() => handleRemoveMember(m.id, m.name)}
-                        className="text-xs text-[var(--danger)] hover:underline"
+                        className="text-xs text-(--danger) hover:underline"
                       >
                         Xóa
                       </button>
@@ -669,7 +669,7 @@ export default function GroupDetail({
             <button
               type="button"
               onClick={handleDeleteGroup}
-              className="w-full rounded-xl border border-[var(--danger)] py-3 text-sm font-semibold text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
+              className="w-full rounded-xl border border-(--danger) py-3 text-sm font-semibold text-(--danger) transition hover:bg-(--danger-soft)"
             >
               Giải tán nhóm
             </button>

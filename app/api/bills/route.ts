@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { createBillCreatedNotifications } from "@/lib/bill-notifications";
 
 interface IncomingBillItem {
   id: string;
@@ -148,6 +149,11 @@ export async function POST(req: Request) {
     }
 
     const currentUserId = String(session.user.id);
+    const creatorName = (
+      session.user.ten ||
+      session.user.name ||
+      "Thành viên"
+    ).trim();
     const body = await req.json();
 
     const title = String(body.title ?? "Hóa đơn chia tiền")
@@ -165,7 +171,11 @@ export async function POST(req: Request) {
 
     // Kiểm tra và chuẩn hóa groupId
     let groupId: number | null = null;
-    if (body.groupId !== undefined && body.groupId !== null && body.groupId !== "") {
+    if (
+      body.groupId !== undefined &&
+      body.groupId !== null &&
+      body.groupId !== ""
+    ) {
       const parsedGroupId = Number(body.groupId);
       if (!Number.isInteger(parsedGroupId) || parsedGroupId <= 0) {
         return NextResponse.json(
@@ -178,20 +188,21 @@ export async function POST(req: Request) {
 
     // Kiểm tra và chuẩn hóa dueDate (hạn chuyển tiền)
     const parsedDueDate = parseDueDate(body.dueDate);
-      if (parsedDueDate === "INVALID") {
-        return NextResponse.json(
-          { error: "Ngày hạn chuyển tiền không hợp lệ." },
-          { status: 400 }
-        );
-      }
-      if (parsedDueDate === "PAST") {
-        return NextResponse.json(
-          { error: "Hạn chuyển tiền không được là ngày trong quá khứ." },
-          { status: 400 }
-        );
-      }
+    if (parsedDueDate === "INVALID") {
+      return NextResponse.json(
+        { error: "Ngày hạn chuyển tiền không hợp lệ." },
+        { status: 400 }
+      );
+    }
+    if (parsedDueDate === "PAST") {
+      return NextResponse.json(
+        { error: "Hạn chuyển tiền không được là ngày trong quá khứ." },
+        { status: 400 }
+      );
+    }
 
-    // Nếu chia cho nhóm, kiểm tra quyền thành viên và lấy danh sách user_id hợp lệ trong nhóm
+    // Nếu chia cho nhóm, kiểm tra quyền thành viên và lấy tên nhóm + danh sách user_id hợp lệ
+    let groupName: string | null = null;
     const groupMemberIds = new Set<string>();
     if (groupId !== null) {
       const requester = await prisma.groupMember.findUnique({
@@ -201,7 +212,10 @@ export async function POST(req: Request) {
             user_id: currentUserId,
           },
         },
-        select: { user_id: true },
+        select: {
+          user_id: true,
+          group: { select: { name: true } },
+        },
       });
 
       if (!requester) {
@@ -210,6 +224,8 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
+
+      groupName = requester.group.name;
 
       const members = await prisma.groupMember.findMany({
         where: { group_id: groupId },
@@ -308,135 +324,176 @@ export async function POST(req: Request) {
       }
     }
 
-    const createdBill = await prisma.$transaction(async (tx) => {
-      // 1. Tạo bản ghi Bill (gắn group_id và due_date nếu có)
-      const bill = await tx.bill.create({
-        data: {
-          title: title || "Hóa đơn chia tiền",
-          items_sum: effectiveItemsSum,
-          grand_total: grandTotal,
-          created_by: currentUserId,
-          group_id: groupId,
-          due_date: parsedDueDate,
-        },
-      });
-
-      // 2. Tạo các BillItem và lưu map clientId -> dbId
-      const itemIdMap = new Map<string, number>();
-      for (const item of normalizedItems) {
-        const createdItem = await tx.billItem.create({
+    const createdBill = await prisma.$transaction(
+      async (tx) => {
+        // 1. Tạo bản ghi Bill (gắn group_id và due_date nếu có)
+        const bill = await tx.bill.create({
           data: {
-            bill_id: bill.id,
-            name: item.name,
-            quantity: item.quantity,
-            unit_price: item.unitPrice,
-            original_price: item.originalPrice,
-            total_price: item.totalPrice,
-          },
-        });
-        itemIdMap.set(item.clientId, createdItem.id);
-      }
-
-      // 3. Tạo các BillParticipant và liên kết user_id cho tất cả thành viên hợp lệ trong nhóm
-      const participantIdMap = new Map<string, number>();
-      const linkedUserIds = new Set<string>();
-      let myOwedAmount: number | null = null;
-
-      for (const person of incomingParticipants) {
-        const clientId = String(person.id);
-        const cleanName = String(person.name || "Thành viên")
-          .trim()
-          .slice(0, 100);
-        const rawTotal = rawTotalByParticipant.get(clientId) ?? 0;
-        const totalOwed = Math.max(0, Math.round(rawTotal * adjustmentRatio));
-
-        const requestedUserId =
-          typeof person.userId === "string" && person.userId.trim()
-            ? person.userId.trim()
-            : null;
-
-        let resolvedUserId: string | null = null;
-        if (groupId !== null) {
-          if (requestedUserId && groupMemberIds.has(requestedUserId)) {
-            resolvedUserId = requestedUserId;
-          } else if (groupMemberIds.has(clientId)) {
-            resolvedUserId = clientId;
-          }
-        } else if (
-          requestedUserId === currentUserId ||
-          clientId === currentUserId
-        ) {
-          resolvedUserId = currentUserId;
-        }
-
-        const createdParticipant = await tx.billParticipant.create({
-          data: {
-            bill_id: bill.id,
-            user_id: resolvedUserId,
-            name: cleanName,
-            total_owed: totalOwed,
-            is_paid: false,
+            title: title || "Hóa đơn chia tiền",
+            items_sum: effectiveItemsSum,
+            grand_total: grandTotal,
+            created_by: currentUserId,
+            group_id: groupId,
+            due_date: parsedDueDate,
           },
         });
 
-        participantIdMap.set(clientId, createdParticipant.id);
-        if (resolvedUserId) {
-          linkedUserIds.add(resolvedUserId);
-          if (resolvedUserId === currentUserId) {
-            myOwedAmount = totalOwed;
+        // 2. Tạo các BillItem và lưu map clientId -> dbId
+        const itemIdMap = new Map<string, number>();
+        for (const item of normalizedItems) {
+          const createdItem = await tx.billItem.create({
+            data: {
+              bill_id: bill.id,
+              name: item.name,
+              quantity: item.quantity,
+              unit_price: item.unitPrice,
+              original_price: item.originalPrice,
+              total_price: item.totalPrice,
+            },
+          });
+          itemIdMap.set(item.clientId, createdItem.id);
+        }
+
+        // 3. Tạo các BillParticipant và liên kết user_id cho tất cả thành viên hợp lệ trong nhóm
+        const participantIdMap = new Map<string, number>();
+        const linkedUserIds = new Set<string>();
+        const recipients: Array<{ userId: string; totalOwed: number }> = [];
+        let myOwedAmount: number | null = null;
+
+        for (const person of incomingParticipants) {
+          const clientId = String(person.id);
+          const cleanName = String(person.name || "Thành viên")
+            .trim()
+            .slice(0, 100);
+          const rawTotal = rawTotalByParticipant.get(clientId) ?? 0;
+          const totalOwed = Math.max(0, Math.round(rawTotal * adjustmentRatio));
+
+          const requestedUserId =
+            typeof person.userId === "string" && person.userId.trim()
+              ? person.userId.trim()
+              : null;
+
+          let resolvedUserId: string | null = null;
+          if (groupId !== null) {
+            if (requestedUserId && groupMemberIds.has(requestedUserId)) {
+              resolvedUserId = requestedUserId;
+            } else if (groupMemberIds.has(clientId)) {
+              resolvedUserId = clientId;
+            }
+          } else if (
+            requestedUserId === currentUserId ||
+            clientId === currentUserId
+          ) {
+            resolvedUserId = currentUserId;
+          }
+
+          const createdParticipant = await tx.billParticipant.create({
+            data: {
+              bill_id: bill.id,
+              user_id: resolvedUserId,
+              name: cleanName,
+              total_owed: totalOwed,
+              is_paid: false,
+            },
+          });
+
+          participantIdMap.set(clientId, createdParticipant.id);
+          if (resolvedUserId) {
+            linkedUserIds.add(resolvedUserId);
+            if (resolvedUserId === currentUserId) {
+              myOwedAmount = totalOwed;
+            } else if (totalOwed > 0) {
+              recipients.push({ userId: resolvedUserId, totalOwed });
+            }
           }
         }
-      }
 
-      // 4. Tạo các BillItemShare (chống trùng cặp bill_item_id + participant_id)
-      const seenPairs = new Set<string>();
-      const shareRows: Array<{
-        bill_item_id: number;
-        participant_id: number;
-        portion: number;
-        share_amount: number;
-      }> = [];
+        // 4. Tạo các BillItemShare (chống trùng cặp bill_item_id + participant_id)
+        const seenPairs = new Set<string>();
+        const shareRows: Array<{
+          bill_item_id: number;
+          participant_id: number;
+          portion: number;
+          share_amount: number;
+        }> = [];
 
-      for (const draft of itemShareDrafts) {
-        const dbItemId = itemIdMap.get(draft.clientItemId);
-        const dbParticipantId = participantIdMap.get(draft.clientParticipantId);
-        if (!dbItemId || !dbParticipantId) continue;
+        for (const draft of itemShareDrafts) {
+          const dbItemId = itemIdMap.get(draft.clientItemId);
+          const dbParticipantId = participantIdMap.get(
+            draft.clientParticipantId
+          );
+          if (!dbItemId || !dbParticipantId) continue;
 
-        const pairKey = `${dbItemId}-${dbParticipantId}`;
-        if (seenPairs.has(pairKey)) continue;
-        seenPairs.add(pairKey);
+          const pairKey = `${dbItemId}-${dbParticipantId}`;
+          if (seenPairs.has(pairKey)) continue;
+          seenPairs.add(pairKey);
 
-        shareRows.push({
-          bill_item_id: dbItemId,
-          participant_id: dbParticipantId,
-          portion: draft.portion,
-          share_amount: draft.shareAmount,
+          shareRows.push({
+            bill_item_id: dbItemId,
+            participant_id: dbParticipantId,
+            portion: draft.portion,
+            share_amount: draft.shareAmount,
+          });
+        }
+
+        if (shareRows.length > 0) {
+          await tx.billItemShare.createMany({ data: shareRows });
+        }
+
+        return {
+          id: String(bill.id),
+          createdAt: bill.created_at.toISOString(),
+          dueDate: bill.due_date ? bill.due_date.toISOString() : null,
+          title: bill.title || "Hóa đơn chia tiền",
+          amount:
+            myOwedAmount !== null
+              ? myOwedAmount
+              : incomingParticipants.length > 0
+                ? 0
+                : bill.grand_total,
+          grandTotal: bill.grand_total,
+          itemCount: normalizedItems.length,
+          groupId: bill.group_id,
+          linkedUsersCount: linkedUserIds.size,
+          recipients,
+        };
+      },
+      { maxWait: 10000, timeout: 15000 }
+    );
+
+    // 5. Gửi thông báo hóa đơn mới ngoài transaction để không giữ khóa DB
+    let notifiedUsersCount = 0;
+    if (createdBill.recipients.length > 0) {
+      try {
+        notifiedUsersCount = await createBillCreatedNotifications({
+          billId: Number(createdBill.id),
+          title: createdBill.title,
+          groupId: createdBill.groupId,
+          groupName,
+          creatorName,
+          dueDate: createdBill.dueDate ? new Date(createdBill.dueDate) : null,
+          recipients: createdBill.recipients,
         });
+      } catch (notifError) {
+        console.error("Lỗi tạo thông báo hóa đơn mới:", notifError);
       }
+    }
 
-      if (shareRows.length > 0) {
-        await tx.billItemShare.createMany({ data: shareRows });
-      }
-
-      return {
-        id: String(bill.id),
-        createdAt: bill.created_at.toISOString(),
-        dueDate: bill.due_date ? bill.due_date.toISOString() : null,
-        title: bill.title || "Hóa đơn chia tiền",
-        amount:
-          myOwedAmount !== null
-            ? myOwedAmount
-            : incomingParticipants.length > 0
-              ? 0
-              : bill.grand_total,
-        grandTotal: bill.grand_total,
-        itemCount: normalizedItems.length,
-        groupId: bill.group_id,
-        linkedUsersCount: linkedUserIds.size,
-      };
-    });
-
-    return NextResponse.json(createdBill, { status: 201 });
+    return NextResponse.json(
+      {
+        id: createdBill.id,
+        createdAt: createdBill.createdAt,
+        dueDate: createdBill.dueDate,
+        title: createdBill.title,
+        amount: createdBill.amount,
+        grandTotal: createdBill.grandTotal,
+        itemCount: createdBill.itemCount,
+        groupId: createdBill.groupId,
+        linkedUsersCount: createdBill.linkedUsersCount,
+        notifiedUsersCount,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Lỗi lưu hóa đơn:", error);
     return NextResponse.json(

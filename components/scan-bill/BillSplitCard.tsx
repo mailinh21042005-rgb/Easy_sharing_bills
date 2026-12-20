@@ -496,12 +496,13 @@ export default function BillSplitCard({
       }
 
       setLastSavedKey(currentBillKey);
+      window.dispatchEvent(new Event("refreshNavbarNotif"));
       const dueSuffix = dueDate ? `, hạn trả ${formatDueDateVN(dueDate)}` : "";
       if (selectedGroupId !== null) {
         setSavedNotice(
           `Đã lưu hóa đơn nhóm "${selectedGroup?.name ?? `#${selectedGroupId}`}" (${formatVND(
             data.grandTotal
-          )}) — ghi nhận công nợ cho ${data.linkedUsersCount ?? linkedAccountCount} tài khoản thành viên${dueSuffix}.`
+          )}) — ghi nhận công nợ cho ${data.linkedUsersCount ?? linkedAccountCount} tài khoản và gửi thông báo cho ${data.notifiedUsersCount ?? 0} thành viên${dueSuffix}.`
         );
       } else {
         setSavedNotice(
