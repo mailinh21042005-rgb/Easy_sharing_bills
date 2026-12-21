@@ -41,15 +41,6 @@ export default async function AdminBillsPage() {
     0,
   );
 
-  const totalPaid = bills.reduce(
-    (sum, bill) =>
-      sum +
-      bill.participants
-        .filter((participant) => participant.is_paid)
-        .reduce((paid, participant) => paid + participant.total_owed, 0),
-    0,
-  );
-
   return (
     <div className="space-y-6">
       <div>
