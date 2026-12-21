@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { dispatchDueBillReminders } from "@/lib/bill-notifications";
 
 export async function GET(req: Request) {
   try {
@@ -14,7 +15,14 @@ export async function GET(req: Request) {
 
     const userId = String(session.user.id);
 
-    const [pendingCount, memberships] = await Promise.all([
+    // Chạy trước Promise.all để nếu vừa tạo nhắc hạn due_date thì count nhận ngay trong lần gọi này
+    try {
+      await dispatchDueBillReminders(userId);
+    } catch (reminderError) {
+      console.error("Lỗi kiểm tra nhắc hạn hóa đơn:", reminderError);
+    }
+
+    const [pendingCount, memberships, unreadBillCount] = await Promise.all([
       prisma.friend.count({
         where: {
           friend_id: userId,
@@ -39,6 +47,12 @@ export async function GET(req: Request) {
           },
         },
       }),
+      prisma.notification.count({
+        where: {
+          user_id: userId,
+          is_read: false,
+        },
+      }),
     ]);
 
     const hasUnreadGroups = memberships.some((m) => {
@@ -49,7 +63,7 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({
-      hasUnreadNotifications: pendingCount > 0,
+      hasUnreadNotifications: pendingCount > 0 || unreadBillCount > 0,
       hasUnreadGroups,
     });
   } catch (error) {

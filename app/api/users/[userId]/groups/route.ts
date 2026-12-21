@@ -82,6 +82,28 @@ export async function GET(
       orderBy: { joined_at: "desc" },
     });
 
+    // Thống kê số giao dịch và tổng tiền thật từ bảng Bills theo từng nhóm
+    const groupIds = memberships.map((m) => m.group.id);
+    const billStats =
+      groupIds.length > 0
+        ? await prisma.bill.groupBy({
+            by: ["group_id"],
+            where: { group_id: { in: groupIds } },
+            _count: { _all: true },
+            _sum: { grand_total: true },
+          })
+        : [];
+
+    const billStatsMap = new Map<number, { count: number; total: number }>();
+    for (const stat of billStats) {
+      if (stat.group_id !== null) {
+        billStatsMap.set(stat.group_id, {
+          count: stat._count._all,
+          total: stat._sum.grand_total ?? 0,
+        });
+      }
+    }
+
     const formatted = memberships.map((membership) => {
       const latestMessage = membership.group.messages[0] ?? null;
       const isLastSenderMe = latestMessage
@@ -108,12 +130,14 @@ export async function GET(
         };
       });
 
+      const stats = billStatsMap.get(membership.group.id);
+
       return {
         id: membership.group.id,
         name: membership.group.name,
         members,
-        transaction_count: 0,
-        total_amount: 0,
+        transaction_count: stats?.count ?? 0,
+        total_amount: stats?.total ?? 0,
         hasUnread,
         role: membership.role,
       };
