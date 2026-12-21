@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 type DailyStat = {
   date: string;
   users: number;
-  friends: number;
+  bills: number;
   groups: number;
 };
 
@@ -19,7 +19,7 @@ type ChartPoint = {
   label: string;
   fullLabel: string;
   users: number;
-  friends: number;
+  bills: number;
   groups: number;
 };
 
@@ -31,10 +31,10 @@ const SERIES = [
     barClass: "bg-blue-500",
   },
   {
-    key: "friends",
-    label: "Bạn bè",
-    color: "#10B981",
-    barClass: "bg-emerald-500",
+    key: "bills",
+    label: "Hóa đơn",
+    color: "#F59E0B",
+    barClass: "bg-amber-500",
   },
   {
     key: "groups",
@@ -125,7 +125,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
           label: `T${index + 1}`,
           fullLabel: `${monthName}/${selectedYear}`,
           users: rows.reduce((sum, item) => sum + item.users, 0),
-          friends: rows.reduce((sum, item) => sum + item.friends, 0),
+          bills: rows.reduce((sum, item) => sum + item.bills, 0),
           groups: rows.reduce((sum, item) => sum + item.groups, 0),
         };
       });
@@ -145,7 +145,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
           label: String(Number(d)),
           fullLabel: `Ngày ${Number(d)}/${Number(m)}/${selectedYear}`,
           users: item.users,
-          friends: item.friends,
+          bills: item.bills,
           groups: item.groups,
         };
       });
@@ -155,7 +155,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
     1,
     ...chartData.flatMap((item) => [
       item.users,
-      item.friends,
+      item.bills,
       item.groups,
     ])
   );
@@ -175,7 +175,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
   const totals = useMemo(
     () => ({
       users: chartData.reduce((sum, item) => sum + item.users, 0),
-      friends: chartData.reduce((sum, item) => sum + item.friends, 0),
+      bills: chartData.reduce((sum, item) => sum + item.bills, 0),
       groups: chartData.reduce((sum, item) => sum + item.groups, 0),
     }),
     [chartData]
@@ -183,7 +183,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
 
   // Chỉ số nhanh
   const miniStats = useMemo(() => {
-    const grandTotal = totals.users + totals.friends + totals.groups;
+    const grandTotal = totals.users + totals.bills + totals.groups;
     const periodCount = chartData.length || 1;
     const average = grandTotal / periodCount;
 
@@ -191,7 +191,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
     let peakValue = 0;
 
     chartData.forEach((item) => {
-      const sum = item.users + item.friends + item.groups;
+      const sum = item.users + item.bills + item.groups;
 
       if (sum > peakValue) {
         peakValue = sum;
@@ -221,8 +221,8 @@ export default function AdminGrowthChart({ data, year }: Props) {
 
           <p className="mt-1 text-sm text-[var(--text-muted)]">
             {selectedMonth === "all"
-              ? "Tổng số người dùng, bạn bè và nhóm mới theo từng tháng"
-              : "Số lượng người dùng, bạn bè và nhóm được tạo mới mỗi ngày"}
+              ? "Tổng số người dùng, hóa đơn và nhóm mới theo từng tháng"
+              : "Số lượng người dùng, hóa đơn và nhóm được tạo mới mỗi ngày"}
           </p>
         </div>
 
@@ -400,7 +400,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
                 {chartData.map((item) => {
                   const hasData =
                     item.users > 0 ||
-                    item.friends > 0 ||
+                    item.bills > 0 ||
                     item.groups > 0;
 
                   return (
@@ -408,7 +408,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
                       key={item.key}
                       className="group relative z-0 flex h-full min-w-0 flex-1 flex-col items-center justify-end hover:z-30"
                     >
-                      {/* Tooltip nền trắng */}
+                      {/* Tooltip */}
                       <div className="pointer-events-none absolute bottom-full left-1/2 z-[100] mb-3 hidden w-52 -translate-x-1/2 rounded-xl border border-gray-200 bg-white px-3 py-3 text-xs shadow-[0_8px_30px_rgba(0,0,0,0.18)] group-hover:block">
                         <p className="mb-2 border-b border-gray-200 pb-2 font-bold text-gray-900">
                           {item.fullLabel}
@@ -520,7 +520,9 @@ export default function AdminGrowthChart({ data, year }: Props) {
 
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3">
           <p className="text-xs text-[var(--text-muted)]">
-            {selectedMonth === "all" ? "Trung bình dữ liệu mới / tháng" : "Trung bình dữ liệu mới / ngày"}
+            {selectedMonth === "all"
+              ? "Trung bình dữ liệu mới / tháng"
+              : "Trung bình dữ liệu mới / ngày"}
           </p>
           <p className="mt-1 text-base font-bold tabular-nums text-[var(--text)]">
             {miniStats.average}
@@ -540,7 +542,7 @@ export default function AdminGrowthChart({ data, year }: Props) {
             {miniStats.grandTotal.toLocaleString("vi-VN")}
           </p>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-            Người dùng, bạn bè và nhóm
+            Người dùng, hóa đơn và nhóm
           </p>
         </div>
       </div>

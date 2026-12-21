@@ -48,7 +48,7 @@ const NAV_ITEMS: NavItem[] = [
 
 // Menu dành cho Admin
 const ADMIN_NAV_ITEMS: NavItem[] = [
-  { href: "/admin", label: "Tổng quan", icon: Home },
+  { href: "/admin/dashboard", label: "Tổng quan", icon: Home },
   { href: "/admin/users", label: "Người dùng", icon: UserRound },
   { href: "/admin/groups", label: "Nhóm", icon: Users },
   { href: "/admin/bills", label: "Hóa đơn", icon: Receipt },
@@ -115,7 +115,7 @@ export default function Navbar() {
   // Chọn menu theo quyền tài khoản
   const currentNavItems = isAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
 
-  // Kiểm tra lời mời kết bạn và tin nhắn chưa đọc
+  // Kiểm tra thông báo chưa đọc
   useEffect(() => {
     if (!isLoggedIn) {
       setBadges({
@@ -218,9 +218,7 @@ export default function Navbar() {
       router.push("/login");
       router.refresh();
     } catch {
-      setLogoutError(
-        "Không thể kết nối đến máy chủ. Vui lòng thử lại.",
-      );
+      setLogoutError("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
     }
   };
 
@@ -245,38 +243,33 @@ export default function Navbar() {
 
           {/* Desktop Navigation */}
           <div className="hidden items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-sm backdrop-blur-md xl:flex">
-            {currentNavItems.map(
-              ({ href, label, badgeKey }) => {
-                const isActive =
-                  pathname === href ||
-                  (href !== "/" && pathname.startsWith(`${href}/`));
+            {currentNavItems.map(({ href, label, badgeKey }) => {
+              const isActive =
+                pathname === href || pathname.startsWith(`${href}/`);
 
-                const showBadge = badgeKey
-                  ? badges[badgeKey]
-                  : false;
+              const showBadge = badgeKey ? badges[badgeKey] : false;
 
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    className={`relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition ${
-                      isActive
-                        ? "[background:var(--button-primary)] font-semibold text-[var(--button-primary-text)] shadow-sm"
-                        : "font-medium text-[var(--text-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {label}
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`relative whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition ${
+                    isActive
+                      ? "[background:var(--button-primary)] font-semibold text-[var(--button-primary-text)] shadow-sm"
+                      : "font-medium text-[var(--text-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {label}
 
-                    {showBadge && (
-                      <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75" />
-                        <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--danger)]" />
-                      </span>
-                    )}
-                  </Link>
-                );
-              },
-            )}
+                  {showBadge && (
+                    <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--danger)]" />
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
           </div>
 
           {/* Right Controls */}
@@ -289,9 +282,7 @@ export default function Navbar() {
               <div className="relative" ref={dropdownRef}>
                 <button
                   type="button"
-                  onClick={() =>
-                    setIsDropdownOpen((prev) => !prev)
-                  }
+                  onClick={() => setIsDropdownOpen((prev) => !prev)}
                   className="flex items-center gap-2 transition hover:opacity-80 focus:outline-none sm:gap-3"
                 >
                   <UserAvatar
@@ -305,8 +296,10 @@ export default function Navbar() {
                   </span>
                 </button>
 
+                {/* Avatar Dropdown */}
                 {isDropdownOpen && (
                   <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-[var(--border-strong)] bg-white py-2 shadow-[0_8px_30px_var(--shadow)] dark:bg-[#121218]">
+                    {/* Hồ sơ - Admin và User đều có */}
                     <Link
                       href="/profile"
                       onClick={() => setIsDropdownOpen(false)}
@@ -319,17 +312,20 @@ export default function Navbar() {
                       <span>Hồ sơ</span>
                     </Link>
 
-                    <Link
-                      href="/friends"
-                      onClick={() => setIsDropdownOpen(false)}
-                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--surface-soft)]"
-                    >
-                      <UserPlus
-                        size={17}
-                        className="text-[var(--primary)]"
-                      />
-                      <span>Bạn bè</span>
-                    </Link>
+                    {/* Chỉ User mới thấy mục Bạn bè */}
+                    {!isAdmin && (
+                      <Link
+                        href="/friends"
+                        onClick={() => setIsDropdownOpen(false)}
+                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--surface-soft)]"
+                      >
+                        <UserPlus
+                          size={17}
+                          className="text-[var(--primary)]"
+                        />
+                        <span>Bạn bè</span>
+                      </Link>
+                    )}
 
                     <div className="mx-3 my-1 h-px bg-[var(--border)]" />
 
@@ -342,6 +338,7 @@ export default function Navbar() {
                       </p>
                     )}
 
+                    {/* Đăng xuất */}
                     <button
                       type="button"
                       onClick={handleLogout}
@@ -380,40 +377,36 @@ export default function Navbar() {
         className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-[0_8px_30px_var(--shadow)] backdrop-blur-xl xl:hidden"
       >
         <div className="flex items-center justify-around">
-          {currentNavItems.map(
-            ({ href, label, icon: Icon, badgeKey }) => {
-              const isActive =
-                pathname === href ||
-                (href !== "/" && pathname.startsWith(`${href}/`));
+          {currentNavItems.map(({ href, label, icon: Icon, badgeKey }) => {
+            const isActive =
+              pathname === href ||
+              (href !== "/" && pathname.startsWith(`${href}/`));
 
-              const showBadge = badgeKey
-                ? badges[badgeKey]
-                : false;
+            const showBadge = badgeKey ? badges[badgeKey] : false;
 
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  aria-label={label}
-                  title={label}
-                  className={`relative flex h-11 w-11 items-center justify-center rounded-full transition ${
-                    isActive
-                      ? "[background:var(--button-primary)] text-[var(--button-primary-text)] shadow-[0_0_16px_var(--primary-soft)]"
-                      : "text-[var(--text-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--primary)]"
-                  }`}
-                >
-                  <Icon size={20} />
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-label={label}
+                title={label}
+                className={`relative flex h-11 w-11 items-center justify-center rounded-full transition ${
+                  isActive
+                    ? "[background:var(--button-primary)] text-[var(--button-primary-text)] shadow-[0_0_16px_var(--primary-soft)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--primary)]"
+                }`}
+              >
+                <Icon size={20} />
 
-                  {showBadge && (
-                    <span className="absolute right-2 top-2 flex h-2.5 w-2.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--danger)]" />
-                    </span>
-                  )}
-                </Link>
-              );
-            },
-          )}
+                {showBadge && (
+                  <span className="absolute right-2 top-2 flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--danger)] opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--danger)]" />
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </div>
       </nav>
     </>

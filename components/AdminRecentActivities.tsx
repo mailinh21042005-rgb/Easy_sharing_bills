@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   MessageCircle,
   ReceiptText,
@@ -42,10 +43,10 @@ const styles = {
   },
 };
 
-function formatTime(date: Date) {
+function formatTime(date: Date, now: number) {
   const seconds = Math.max(
     0,
-    Math.floor((Date.now() - date.getTime()) / 1000)
+    Math.floor((now - date.getTime()) / 1000)
   );
 
   if (seconds < 60) return "Vừa xong";
@@ -53,12 +54,31 @@ function formatTime(date: Date) {
   if (seconds < 86400) return `${Math.floor(seconds / 3600)} giờ trước`;
   if (seconds < 604800) return `${Math.floor(seconds / 86400)} ngày trước`;
 
-  return date.toLocaleDateString("vi-VN");
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
 }
 
 export default function AdminRecentActivities({
   activities,
 }: Props) {
+  // Giá trị ban đầu cố định để server và client render giống nhau.
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    // Chỉ lấy thời gian thực sau khi component đã mount.
+    setNow(Date.now());
+
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 60_000);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <section className="hud-card rounded-3xl p-5 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
@@ -108,9 +128,15 @@ export default function AdminRecentActivities({
 
                 <time
                   className="shrink-0 pt-1 text-[11px] text-[var(--text-muted)]"
-                  title={activity.createdAt.toLocaleString("vi-VN")}
+                  title={now === null
+                    ? "Thời gian hoạt động"
+                    : activity.createdAt.toLocaleString("vi-VN", {
+                        timeZone: "Asia/Ho_Chi_Minh",
+                      })}
                 >
-                  {formatTime(activity.createdAt)}
+                  {now === null
+                    ? "Đang cập nhật"
+                    : formatTime(activity.createdAt, now)}
                 </time>
               </div>
             );

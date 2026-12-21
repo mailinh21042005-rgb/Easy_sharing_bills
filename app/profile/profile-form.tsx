@@ -7,6 +7,7 @@ import { updateProfile, type ProfileFormState } from "./actions";
 const initialState: ProfileFormState = { error: null };
 
 interface ProfileFormProps {
+  isAdmin: boolean;
   initialValues: {
     email: string;
     hodem: string;
@@ -47,13 +48,18 @@ function RequiredMarker() {
   );
 }
 
-export default function ProfileForm({ initialValues }: ProfileFormProps) {
+export default function ProfileForm({
+  initialValues,
+  isAdmin,
+}: ProfileFormProps) {
   const [state, formAction, isPending] = useActionState(
     updateProfile,
     initialState,
   );
+
   const [isEditing, setIsEditing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+
   const [privacy, setPrivacy] = useState({
     isDiaChiPublic: initialValues.isDiaChiPublic,
     isSoTaiKhoanPublic: initialValues.isSoTaiKhoanPublic,
@@ -61,49 +67,70 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
   });
 
   useEffect(() => {
+    if (isAdmin) return;
+
     const toggles =
-      formRef.current?.querySelectorAll<SakugaToggleElement>("sakuga-toggle");
+      formRef.current?.querySelectorAll<SakugaToggleElement>(
+        "sakuga-toggle",
+      );
+
     if (!toggles) return;
 
     const cleanups = Array.from(toggles, (toggle) => {
       const handleChange = () => {
         const checked = toggle.checked;
         const name = toggle.getAttribute("name");
+
         if (name === "isDiaChiPublic") {
-          setPrivacy((current) => ({ ...current, isDiaChiPublic: checked }));
+          setPrivacy((current) => ({
+            ...current,
+            isDiaChiPublic: checked,
+          }));
         } else if (name === "isSoTaiKhoanPublic") {
           setPrivacy((current) => ({
             ...current,
             isSoTaiKhoanPublic: checked,
           }));
         } else if (name === "isNganHangPublic") {
-          setPrivacy((current) => ({ ...current, isNganHangPublic: checked }));
+          setPrivacy((current) => ({
+            ...current,
+            isNganHangPublic: checked,
+          }));
         }
       };
 
       toggle.addEventListener("change", handleChange);
-      return () => toggle.removeEventListener("change", handleChange);
+
+      return () =>
+        toggle.removeEventListener("change", handleChange);
     });
 
     return () => cleanups.forEach((cleanup) => cleanup());
-  }, []);
+  }, [isAdmin]);
 
   return (
     <form
       ref={formRef}
       action={formAction}
-      className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]"
+      className={`grid gap-6 ${
+        isAdmin
+          ? "grid-cols-1"
+          : "lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]"
+      }`}
     >
+      {/* THÔNG TIN CÁ NHÂN */}
       <section className="hud-card rounded-3xl p-5 sm:p-7">
         <h2 className="border-b border-[var(--border)] pb-4 text-lg font-bold text-[var(--text)]">
           Thông tin cá nhân
         </h2>
+
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)] sm:col-span-2">
             <span className="inline-flex items-center">
               Email
               <RequiredMarker />
             </span>
+
             <input
               type="email"
               value={initialValues.email}
@@ -111,11 +138,13 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
               className={`${inputClassName} cursor-not-allowed opacity-70`}
             />
           </label>
+
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
             <span className="inline-flex items-center">
               Họ
               <RequiredMarker />
             </span>
+
             <input
               name="hodem"
               defaultValue={initialValues.hodem}
@@ -126,8 +155,10 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
               className={inputClassName}
             />
           </label>
+
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
             Tên lót
+
             <input
               name="tenlot"
               defaultValue={initialValues.tenlot}
@@ -136,11 +167,13 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
               className={inputClassName}
             />
           </label>
+
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
             <span className="inline-flex items-center">
               Tên
               <RequiredMarker />
             </span>
+
             <input
               name="ten"
               defaultValue={initialValues.ten}
@@ -151,11 +184,13 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
               className={inputClassName}
             />
           </label>
+
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
             <span className="inline-flex items-center">
               Tên đăng nhập
               <RequiredMarker />
             </span>
+
             <input
               name="username"
               defaultValue={initialValues.username}
@@ -166,8 +201,10 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
               className={inputClassName}
             />
           </label>
+
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)] sm:col-span-2">
             Số điện thoại
+
             <input
               name="dienthoai"
               type="tel"
@@ -179,8 +216,10 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
               className={inputClassName}
             />
           </label>
+
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)] sm:col-span-2">
             Địa chỉ
+
             <input
               name="diaChi"
               defaultValue={initialValues.diaChi}
@@ -190,8 +229,10 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
               className={inputClassName}
             />
           </label>
+
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
             Số tài khoản
+
             <input
               name="soTaiKhoan"
               defaultValue={initialValues.soTaiKhoan}
@@ -201,8 +242,10 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
               className={inputClassName}
             />
           </label>
+
           <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
             Ngân hàng
+
             <input
               name="nganHang"
               defaultValue={initialValues.nganHang}
@@ -217,6 +260,7 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
         <p className="mt-4 text-xs text-[var(--text-muted)]">
           <span className="text-[var(--danger)]">*</span> Trường bắt buộc
         </p>
+
         {state.error && (
           <p
             role="alert"
@@ -225,6 +269,7 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
             {state.error}
           </p>
         )}
+
         <button
           type="button"
           onClick={() => {
@@ -245,64 +290,88 @@ export default function ProfileForm({ initialValues }: ProfileFormProps) {
         </button>
       </section>
 
-      <aside className="space-y-6">
-        <section className="hud-card rounded-3xl p-5 sm:p-6">
-          <h2 className="text-lg font-bold text-[var(--text)]">Quyền riêng tư</h2>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Chọn thông tin nào người khác có thể xem.
-          </p>
-          <div className="mt-5 space-y-0">
-            <div className="flex items-center justify-between gap-2 text-sm text-[var(--text)]">
-              <span>Công khai địa chỉ</span>
-              <sakuga-toggle
-                name="isDiaChiPublic"
-                label="Công khai địa chỉ"
-                checked={privacy.isDiaChiPublic}
-                disabled={!isEditing}
-                style={privacyToggleStyle}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-2 text-sm text-[var(--text)]">
-              <span>Công khai số tài khoản</span>
-              <sakuga-toggle
-                name="isSoTaiKhoanPublic"
-                label="Công khai số tài khoản"
-                checked={privacy.isSoTaiKhoanPublic}
-                disabled={!isEditing}
-                style={privacyToggleStyle}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-2 text-sm text-[var(--text)]">
-              <span>Công khai tên ngân hàng</span>
-              <sakuga-toggle
-                name="isNganHangPublic"
-                label="Công khai tên ngân hàng"
-                checked={privacy.isNganHangPublic}
-                disabled={!isEditing}
-                style={privacyToggleStyle}
-              />
-            </div>
-          </div>
-        </section>
+      {/* CHỈ USER MỚI HIỂN THỊ 2 COMPONENT NÀY */}
+      {!isAdmin && (
+        <aside className="space-y-6">
+          {/* QUYỀN RIÊNG TƯ */}
+          <section className="hud-card rounded-3xl p-5 sm:p-6">
+            <h2 className="text-lg font-bold text-[var(--text)]">
+              Quyền riêng tư
+            </h2>
 
-        <section className="hud-card rounded-3xl p-5 sm:p-6">
-          <h2 className="text-lg font-bold text-[var(--text)]">Truy cập nhanh</h2>
-          <div className="mt-4 grid gap-3">
-            <Link
-              href="/groups"
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
-            >
-              Nhóm của tôi <span aria-hidden="true" className="float-right">↗</span>
-            </Link>
-            <Link
-              href="/friends"
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
-            >
-              Bạn bè <span aria-hidden="true" className="float-right">↗</span>
-            </Link>
-          </div>
-        </section>
-      </aside>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              Chọn thông tin nào người khác có thể xem.
+            </p>
+
+            <div className="mt-5 space-y-0">
+              <div className="flex items-center justify-between gap-2 text-sm text-[var(--text)]">
+                <span>Công khai địa chỉ</span>
+
+                <sakuga-toggle
+                  name="isDiaChiPublic"
+                  label="Công khai địa chỉ"
+                  checked={privacy.isDiaChiPublic}
+                  disabled={!isEditing}
+                  style={privacyToggleStyle}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-sm text-[var(--text)]">
+                <span>Công khai số tài khoản</span>
+
+                <sakuga-toggle
+                  name="isSoTaiKhoanPublic"
+                  label="Công khai số tài khoản"
+                  checked={privacy.isSoTaiKhoanPublic}
+                  disabled={!isEditing}
+                  style={privacyToggleStyle}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-sm text-[var(--text)]">
+                <span>Công khai tên ngân hàng</span>
+
+                <sakuga-toggle
+                  name="isNganHangPublic"
+                  label="Công khai tên ngân hàng"
+                  checked={privacy.isNganHangPublic}
+                  disabled={!isEditing}
+                  style={privacyToggleStyle}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* TRUY CẬP NHANH */}
+          <section className="hud-card rounded-3xl p-5 sm:p-6">
+            <h2 className="text-lg font-bold text-[var(--text)]">
+              Truy cập nhanh
+            </h2>
+
+            <div className="mt-4 grid gap-3">
+              <Link
+                href="/groups"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
+              >
+                Nhóm của tôi
+                <span aria-hidden="true" className="float-right">
+                  ↗
+                </span>
+              </Link>
+
+              <Link
+                href="/friends"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-sm font-medium text-[var(--text)] transition hover:border-[var(--border-strong)]"
+              >
+                Bạn bè
+                <span aria-hidden="true" className="float-right">
+                  ↗
+                </span>
+              </Link>
+            </div>
+          </section>
+        </aside>
+      )}
     </form>
   );
 }
