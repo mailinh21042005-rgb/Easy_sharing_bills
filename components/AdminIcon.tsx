@@ -2,7 +2,6 @@
 
 import {
   Users,
-  UserRound,
   Receipt,
   MessageCircle,
   Settings,
