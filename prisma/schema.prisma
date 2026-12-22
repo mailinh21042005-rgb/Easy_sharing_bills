@@ -44,7 +44,8 @@ model User {
   email                  String        @unique @db.VarChar(50)
   dienthoai              String?       @db.Char(10)
   password_hash          String
-  role_id                Int           @default(2)
+  role_id                Int           @default(2) 
+  is_active Boolean @default(true)
   role                   Role          @relation(fields: [role_id], references: [id])
   avatar                 String?
   coverImage             String?

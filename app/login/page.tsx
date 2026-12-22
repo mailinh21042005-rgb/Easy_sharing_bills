@@ -10,6 +10,7 @@ import {
   AuthCharacterStage,
   type ActiveField,
 } from "@/src/components/AuthCharacterStage";
+import { getLoginRedirectPath } from "./actions";
 
 function LoginForm() {
   const router = useRouter();
@@ -27,9 +28,29 @@ function LoginForm() {
   const label = isSignUp ? "Đăng ký" : "Đăng nhập";
 
   useEffect(() => {
-    if (!isSessionPending && session?.user) {
-      router.replace("/");
+    let cancelled = false;
+
+    async function redirectByRole() {
+      try {
+        const path = await getLoginRedirectPath();
+
+        if (!cancelled) {
+          router.replace(path);
+        }
+      } catch {
+        if (!cancelled) {
+          router.replace("/login");
+        }
+      }
     }
+
+    if (!isSessionPending && session?.user) {
+      redirectByRole();
+    }
+
+    return () => {
+      cancelled = true;
+    };
   }, [isSessionPending, router, session]);
 
   const showFormError = (message: string) => {
@@ -44,7 +65,7 @@ function LoginForm() {
     try {
       const result = await authClient.signIn.social({
         provider: "github",
-        callbackURL: "/profile",
+        callbackURL: "/login",
       });
 
       if (result.error) {
@@ -122,7 +143,15 @@ function LoginForm() {
         }
       }
 
-      router.push("/");
+      if (isSignUp) {
+        // Tài khoản vừa đăng ký mặc định có role User
+        router.replace("/");
+      } else {
+        // Kiểm tra role từ database để điều hướng
+        const path = await getLoginRedirectPath();
+        window.location.href = path;
+      }
+
       router.refresh();
     } catch {
       showFormError("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
@@ -151,177 +180,177 @@ function LoginForm() {
           passwordLength={passwordLength}
           shakeTrigger={shakeTrigger}
         />
-      <form
-        onSubmit={handleSubmit}
-        className="grid w-full gap-3 p-1 sm:gap-5 sm:p-6"
-      >
-        <div className="text-center lg:text-left">
-          <h1 className="text-2xl font-bold text-[var(--text)]">{label}</h1>
-          {!isSignUp && (
-            <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-              Đăng nhập để quản lý chi tiêu
+        <form
+          onSubmit={handleSubmit}
+          className="grid w-full gap-3 p-1 sm:gap-5 sm:p-6"
+        >
+          <div className="text-center lg:text-left">
+            <h1 className="text-2xl font-bold text-[var(--text)]">{label}</h1>
+            {!isSignUp && (
+              <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+                Đăng nhập để quản lý chi tiêu
+              </p>
+            )}
+          </div>
+
+          {isSignUp && (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
+                  Họ
+                  <input
+                    name="hodem"
+                    maxLength={20}
+                    autoComplete="family-name"
+                    required
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
+                  Tên lót
+                  <input
+                    name="tenlot"
+                    maxLength={20}
+                    required
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
+                  Tên
+                  <input
+                    name="ten"
+                    maxLength={10}
+                    autoComplete="given-name"
+                    required
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
+                  />
+                </label>
+              </div>
+              <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
+                Tên đăng nhập
+                <input
+                  name="username"
+                  maxLength={50}
+                  autoComplete="username"
+                  required
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
+                />
+              </label>
+            </>
+          )}
+
+          <div
+            className={
+              isSignUp ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : "grid gap-4"
+            }
+          >
+            <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
+              Email
+              <input
+                name="email"
+                type="email"
+                maxLength={50}
+                autoComplete="email"
+                required
+                onFocus={() => setActiveField("email")}
+                onBlur={() => setActiveField(null)}
+                onChange={(event) => setEmailLength(event.target.value.length)}
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
+              />
+            </label>
+            {isSignUp && (
+              <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
+                Số điện thoại
+                <input
+                  name="dienthoai"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  autoComplete="tel"
+                  required
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
+                />
+              </label>
+            )}
+          </div>
+
+          <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
+            Mật khẩu
+            <div className="relative flex items-center">
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                minLength={isSignUp ? 9 : 8}
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                placeholder={
+                  isSignUp
+                    ? "Ít nhất 9 ký tự, gồm chữ và số"
+                    : "Nhập mật khẩu"
+                }
+                required
+                onFocus={() => setActiveField("password")}
+                onBlur={() => setActiveField(null)}
+                onChange={(event) =>
+                  setPasswordLength(event.target.value.length)
+                }
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] py-3 pl-4 pr-14 outline-none focus:border-[var(--primary)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((previous) => !previous)}
+                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                className="absolute right-3 rounded-lg px-2 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-black/5 hover:text-[var(--text)]"
+              >
+                {showPassword ? "Ẩn" : "Hiện"}
+              </button>
+            </div>
+          </label>
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl bg-red-100 p-3 text-center text-sm text-red-600"
+            >
+              {error}
             </p>
           )}
-        </div>
-
-        {isSignUp && (
-          <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
-                Họ
-                <input
-                  name="hodem"
-                  maxLength={20}
-                  autoComplete="family-name"
-                  required
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
-                Tên lót
-                <input
-                  name="tenlot"
-                  maxLength={20}
-                  required
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
-                Tên
-                <input
-                  name="ten"
-                  maxLength={10}
-                  autoComplete="given-name"
-                  required
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
-                />
-              </label>
-            </div>
-            <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
-              Tên đăng nhập
-              <input
-                name="username"
-                maxLength={50}
-                autoComplete="username"
-                required
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
-              />
-            </label>
-          </>
-        )}
-
-        <div
-          className={
-            isSignUp ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : "grid gap-4"
-          }
-        >
-          <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
-            Email
-            <input
-              name="email"
-              type="email"
-              maxLength={50}
-              autoComplete="email"
-              required
-              onFocus={() => setActiveField("email")}
-              onBlur={() => setActiveField(null)}
-              onChange={(event) => setEmailLength(event.target.value.length)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
-            />
-          </label>
-          {isSignUp && (
-            <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
-              Số điện thoại
-              <input
-                name="dienthoai"
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                autoComplete="tel"
-                required
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] px-4 py-3 outline-none focus:border-[var(--primary)]"
-              />
-            </label>
-          )}
-        </div>
-
-        <label className="grid gap-1.5 text-sm font-medium text-[var(--text)]">
-          Mật khẩu
-          <div className="relative flex items-center">
-            <input
-              name="password"
-              type={showPassword ? "text" : "password"}
-              minLength={isSignUp ? 9 : 8}
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              placeholder={
-                isSignUp
-                  ? "Ít nhất 9 ký tự, gồm chữ và số"
-                  : "Nhập mật khẩu"
-              }
-              required
-              onFocus={() => setActiveField("password")}
-              onBlur={() => setActiveField(null)}
-              onChange={(event) =>
-                setPasswordLength(event.target.value.length)
-              }
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--input-background)] py-3 pl-4 pr-14 outline-none focus:border-[var(--primary)]"
-            />
+          <button
+            type="submit"
+            disabled={isSubmitting || isGitHubLoading}
+            className="rounded-full [background:var(--button-primary)] py-3.5 text-sm font-semibold text-[var(--button-primary-text)] transition enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSubmitting ? "Đang xử lý..." : label}
+          </button>
+          <p className="text-center text-sm text-[var(--text-muted)]">
+            {isSignUp ? "Đã có tài khoản?" : "Chưa có tài khoản?"}{" "}
             <button
               type="button"
-              onClick={() => setShowPassword((previous) => !previous)}
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute right-3 rounded-lg px-2 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-black/5 hover:text-[var(--text)]"
+              disabled={isSubmitting || isGitHubLoading}
+              onClick={() => {
+                setError("");
+                router.push(isSignUp ? "/login" : "/login?mode=signup");
+              }}
+              className="font-semibold text-[var(--primary)] hover:underline"
             >
-              {showPassword ? "Ẩn" : "Hiện"}
+              {isSignUp ? "Đăng nhập" : "Tạo tài khoản"}
             </button>
-          </div>
-        </label>
-
-        {error && (
-          <p
-            role="alert"
-            className="rounded-xl bg-red-100 p-3 text-center text-sm text-red-600"
-          >
-            {error}
           </p>
-        )}
-        <button
-          type="submit"
-          disabled={isSubmitting || isGitHubLoading}
-          className="rounded-full [background:var(--button-primary)] py-3.5 text-sm font-semibold text-[var(--button-primary-text)] transition enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSubmitting ? "Đang xử lý..." : label}
-        </button>
-        <p className="text-center text-sm text-[var(--text-muted)]">
-          {isSignUp ? "Đã có tài khoản?" : "Chưa có tài khoản?"}{" "}
           <button
             type="button"
+            onClick={handleGitHubSignIn}
             disabled={isSubmitting || isGitHubLoading}
-            onClick={() => {
-              setError("");
-              router.push(isSignUp ? "/login" : "/login?mode=signup");
-            }}
-            className="font-semibold text-[var(--primary)] hover:underline"
+            aria-busy={isGitHubLoading}
+            className="flex items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] py-3.5 text-sm font-semibold text-[var(--text)] transition enabled:hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isSignUp ? "Đăng nhập" : "Tạo tài khoản"}
+            {isGitHubLoading && (
+              <span
+                aria-hidden="true"
+                className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+              />
+            )}
+            {isGitHubLoading ? "Đang kết nối GitHub..." : "Đăng nhập với GitHub"}
           </button>
-        </p>
-        <button
-          type="button"
-          onClick={handleGitHubSignIn}
-          disabled={isSubmitting || isGitHubLoading}
-          aria-busy={isGitHubLoading}
-          className="flex items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] py-3.5 text-sm font-semibold text-[var(--text)] transition enabled:hover:bg-[var(--surface-soft)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isGitHubLoading && (
-            <span
-              aria-hidden="true"
-              className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"
-            />
-          )}
-          {isGitHubLoading ? "Đang kết nối GitHub..." : "Đăng nhập với GitHub"}
-        </button>
-      </form>
+        </form>
       </div>
     </main>
   );
