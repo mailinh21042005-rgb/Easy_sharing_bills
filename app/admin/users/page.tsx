@@ -5,6 +5,15 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage() {
   const users = await prisma.user.findMany({
+    where: {
+      role: {
+        is: {
+          role_name: {
+            not: "Admin",
+          },
+        },
+      },
+    },
     orderBy: {
       createdAt: "desc",
     },
@@ -141,11 +150,10 @@ export default async function AdminUsersPage() {
 
                     <td className="whitespace-nowrap px-5 py-4">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          isAdmin
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${isAdmin
                             ? "bg-yellow-500/15 text-yellow-500"
                             : "bg-blue-500/15 text-blue-500"
-                        }`}
+                          }`}
                       >
                         {user.role.role_name}
                       </span>
@@ -153,11 +161,10 @@ export default async function AdminUsersPage() {
 
                     <td className="whitespace-nowrap px-5 py-4">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          user.is_active
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${user.is_active
                             ? "bg-emerald-500/15 text-emerald-500"
                             : "bg-red-500/15 text-red-500"
-                        }`}
+                          }`}
                       >
                         {user.is_active
                           ? "Đang hoạt động"
