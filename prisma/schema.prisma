@@ -46,6 +46,7 @@ model User {
   password_hash          String
   role_id                Int           @default(2) 
   is_active Boolean @default(true)
+  reputation_score Int @default(100)
   role                   Role          @relation(fields: [role_id], references: [id])
   avatar                 String?
   coverImage             String?
@@ -72,6 +73,8 @@ model User {
   accounts      Account[]
 
   notifications Notification[]
+  reputationAlertsAboutMe ReputationAlert[] @relation("ReputationAlertSubject")
+  receivedReputationAlerts ReputationAlert[] @relation("ReputationAlertRecipient")
 
   @@map("Users")
 }
@@ -88,6 +91,7 @@ model Group {
   bills    Bill[]
 
   notifications Notification[]
+  reputationAlerts ReputationAlert[]
 
   @@map("Groups")
 }
@@ -180,6 +184,8 @@ model BillParticipant {
   name       String  @db.VarChar(100)
   total_owed Int     @default(0) // Số tiền cuối cùng người này phải trả (đã nhân tỷ lệ giảm giá/phụ phí)
   is_paid    Boolean @default(false)
+  paid_at    DateTime?
+  late_penalty_applied_at DateTime?
 
   bill   Bill            @relation(fields: [bill_id], references: [id], onDelete: Cascade)
   user   User?           @relation(fields: [user_id], references: [id], onDelete: SetNull)
@@ -273,4 +279,20 @@ model Notification {
   @@index([user_id, is_read])
   @@index([bill_id, type])
   @@map("Notifications")
+}
+
+model ReputationAlert {
+  id                Int       @id @default(autoincrement())
+  subject_user_id   String
+  recipient_user_id String
+  group_id          Int?
+  score             Int
+  created_at        DateTime  @default(now())
+  read_at           DateTime?
+
+  subject   User   @relation("ReputationAlertSubject", fields: [subject_user_id], references: [id], onDelete: Cascade)
+  recipient User   @relation("ReputationAlertRecipient", fields: [recipient_user_id], references: [id], onDelete: Cascade)
+  group     Group? @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  @@index([recipient_user_id, created_at])
 }

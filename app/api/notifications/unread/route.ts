@@ -1,19 +1,20 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireReputationApiUser } from "@/lib/reputation-session";
+import { reputationAlertScope } from "@/lib/reputation-alerts";
 import { prisma } from "@/lib/prisma";
 import { dispatchDueBillReminders } from "@/lib/bill-notifications";
 
 export async function GET(req: Request) {
   try {
-    const session = await auth.api.getSession({ headers: req.headers });
-    if (!session?.user) {
+    const session = await requireReputationApiUser(req);
+    if (!session.ok) {
       return NextResponse.json({
         hasUnreadNotifications: false,
         hasUnreadGroups: false,
       });
     }
 
-    const userId = String(session.user.id);
+    const userId = session.userId;
 
     // Chạy trước Promise.all để nếu vừa tạo nhắc hạn due_date thì count nhận ngay trong lần gọi này
     try {
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
       console.error("Lỗi kiểm tra nhắc hạn hóa đơn:", reminderError);
     }
 
-    const [pendingCount, memberships, unreadBillCount] = await Promise.all([
+    const [pendingCount, memberships, unreadBillCount, reputationCount] = await Promise.all([
       prisma.friend.count({
         where: {
           friend_id: userId,
@@ -53,6 +54,9 @@ export async function GET(req: Request) {
           is_read: false,
         },
       }),
+      prisma.reputationAlert.count({
+        where: { ...reputationAlertScope(userId), read_at: null },
+      }),
     ]);
 
     const hasUnreadGroups = memberships.some((m) => {
@@ -63,7 +67,8 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({
-      hasUnreadNotifications: pendingCount > 0 || unreadBillCount > 0,
+      hasUnreadNotifications:
+        pendingCount > 0 || unreadBillCount > 0 || reputationCount > 0,
       hasUnreadGroups,
     });
   } catch (error) {
