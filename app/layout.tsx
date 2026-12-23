@@ -4,7 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Background from "@/components/Background";
 import SakugaToggleLoader from "@/components/SakugaToggleLoader";
-import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import ThemeInit from "@/components/ThemeInit";
 
 const montserrat = Montserrat({
   subsets: ["latin", "vietnamese"],
@@ -23,15 +23,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" suppressHydrationWarning>
-      <head>
-        {/* Restore the saved theme before the browser paints the page. */}
-        <script id="theme-init">{THEME_INIT_SCRIPT}</script>
-      </head>
       <body
         className={`${montserrat.className} relative min-h-screen bg-[var(--background)] text-[var(--text)]`}
       >
+        <ThemeInit />
         <SakugaToggleLoader />
         <Background />
+
         <div className="relative z-10 pb-24 xl:pb-0">
           <Navbar />
           {children}

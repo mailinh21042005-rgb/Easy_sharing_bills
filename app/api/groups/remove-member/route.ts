@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { emitUserRemovedFromGroup } from "@/lib/chat-events";
 
 export async function DELETE(req: Request) {
   try {
@@ -53,6 +54,13 @@ export async function DELETE(req: Request) {
         user_id: targetUserId,
       },
     });
+
+    // Ngắt ngay luồng SSE chat nếu người bị xóa đang mở khung chat nhóm
+    emitUserRemovedFromGroup(
+      groupId,
+      targetUserId,
+      "Bạn đã bị trưởng nhóm xóa khỏi nhóm."
+    );
 
     return NextResponse.json({ message: "Đã xóa thành viên khỏi nhóm!" });
   } catch (error) {
