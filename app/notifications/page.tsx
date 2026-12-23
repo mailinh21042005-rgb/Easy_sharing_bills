@@ -6,6 +6,7 @@ import RequireAuth from "@/components/RequireAuth";
 import UserAvatar from "@/components/UserAvatar";
 import { authClient } from "@/lib/auth-client";
 import BillNotificationsSection from "@/components/BillNotificationsSection";
+import ReputationNotifications from "@/components/ReputationNotifications";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -185,6 +186,7 @@ export default function NotificationsPage() {
         <div className="space-y-6">
           {/* Thông báo chia bill mới & nhắc hạn trước 1 tiếng due_date */}
           <BillNotificationsSection />
+          {currentUserId && <ReputationNotifications key={currentUserId} />}
 
           {/* Thông báo lời mời kết bạn */}
           <section className="space-y-4">
