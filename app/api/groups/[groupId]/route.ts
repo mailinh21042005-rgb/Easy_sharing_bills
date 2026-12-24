@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { emitUserRemovedFromGroup } from "@/lib/chat-events";
 
 export async function DELETE(
   req: Request,
@@ -41,9 +42,22 @@ export async function DELETE(
       );
     }
 
+    const members = await prisma.groupMember.findMany({
+      where: { group_id: groupId },
+      select: { user_id: true },
+    });
+
     await prisma.group.delete({
       where: { id: groupId },
     });
+
+    for (const member of members) {
+      emitUserRemovedFromGroup(
+        groupId,
+        member.user_id,
+        "Nhóm này đã bị trưởng nhóm giải tán."
+      );
+    }
 
     return NextResponse.json({ message: "Đã giải tán nhóm thành công!" });
   } catch (error) {

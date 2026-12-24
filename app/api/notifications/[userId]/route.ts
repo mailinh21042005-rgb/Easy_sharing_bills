@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ userId: string }> }
@@ -23,10 +25,13 @@ export async function GET(
       );
     }
 
-    const pendingRequests = await prisma.friend.findMany({
+    const thirtyDaysAgo = new Date(Date.now() - THIRTY_DAYS_MS);
+
+    const notifications = await prisma.friend.findMany({
       where: {
         friend_id: userId,
-        status: "PENDING",
+        status: { in: ["PENDING", "ACCEPTED"] },
+        created_at: { gte: thirtyDaysAgo },
       },
       include: {
         user: {
@@ -44,13 +49,14 @@ export async function GET(
       orderBy: { created_at: "desc" },
     });
 
-    const formatted = pendingRequests.map((item) => ({
+    const formatted = notifications.map((item) => ({
       sender_id: item.user_id,
       hodem: item.user.hodem,
       tenlot: item.user.tenlot,
       ten: item.user.ten || item.user.name || "Người dùng",
       avatar: item.user.avatar ?? item.user.image ?? null,
-      created_at: item.created_at,
+      status: item.status,
+      created_at: item.created_at.toISOString(),
     }));
 
     return NextResponse.json(formatted);

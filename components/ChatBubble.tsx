@@ -41,7 +41,9 @@ export default function ChatBubble({ message, isMe }: ChatBubbleProps) {
     : "Vừa xong";
 
   return (
-    <div className={`flex w-full ${isMe ? "justify-end" : "justify-start"}`}>
+    <div
+      className={`flex w-full min-w-0 ${isMe ? "justify-end" : "justify-start"}`}
+    >
       {!isMe && (
         <div className="mb-5 mr-2 mt-auto shrink-0">
           <UserAvatar
@@ -52,19 +54,20 @@ export default function ChatBubble({ message, isMe }: ChatBubbleProps) {
         </div>
       )}
 
+      {/* Giới hạn độ rộng tối đa 2/3 màn hình khung chat */}
       <div
-        className={`flex max-w-[75%] flex-col ${
+        className={`flex min-w-0 max-w-[66.67%] flex-col ${
           isMe ? "items-end" : "items-start"
         }`}
       >
         {!isMe && (
-          <span className="mb-1 ml-1 text-xs text-[var(--text-muted)]">
+          <span className="mb-1 ml-1 max-w-full truncate text-xs text-[var(--text-muted)]">
             {sender}
           </span>
         )}
 
         <div
-          className={`px-4 py-2.5 text-sm shadow-sm ${
+          className={`max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-4 py-2.5 text-sm shadow-sm ${
             isMe
               ? "rounded-2xl rounded-br-sm [background:var(--button-primary)] text-[var(--button-primary-text)]"
               : "rounded-2xl rounded-bl-sm border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"

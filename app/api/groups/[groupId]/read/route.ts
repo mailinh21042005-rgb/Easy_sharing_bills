@@ -25,12 +25,24 @@ export async function PUT(
       );
     }
 
+    const latestMessage = await prisma.chatMessage.findFirst({
+      where: { group_id: groupId },
+      orderBy: [{ created_at: "desc" }, { id: "desc" }],
+      select: { created_at: true },
+    });
+
+    const now = new Date();
+    const readAt =
+      latestMessage && latestMessage.created_at > now
+        ? latestMessage.created_at
+        : now;
+
     await prisma.groupMember.updateMany({
       where: {
         group_id: groupId,
         user_id: String(session.user.id),
       },
-      data: { last_read_at: new Date() },
+      data: { last_read_at: readAt },
     });
 
     return NextResponse.json({ message: "Đã cập nhật trạng thái đọc." });

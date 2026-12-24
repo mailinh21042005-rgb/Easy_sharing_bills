@@ -8,6 +8,7 @@ import WeatherWidget from "@/components/WeatherWidget";
 import SpendingChart from "@/components/SpendingChart";
 import PaydayCountdown from "@/components/PaydayCountdown";
 import FoodWheel from "@/components/FoodWheel";
+import ReputationCard from "@/components/ReputationCard";
 
 function getPersonalizedGreeting(name: string, hour: number): {
   badge: string;
@@ -139,6 +140,10 @@ export default function HomePage() {
 
         {/* CỘT PHẢI (5 cột): Thời tiết giãn dài xuống + Đếm ngược thu gọn */}
         <div className="flex flex-col gap-5 lg:col-span-5">
+          <div>
+            <ReputationCard />
+          </div>
+          
           <div className="flex-1">
             <WeatherWidget />
           </div>

@@ -22,6 +22,11 @@ enum FriendStatus {
   BLOCKED
 }
 
+enum NotificationType {
+  BILL_CREATED
+  BILL_DUE_REMINDER
+}
+
 model Role {
   id        Int    @id @default(autoincrement())
   role_name String @unique @db.VarChar(50)
@@ -39,7 +44,9 @@ model User {
   email                  String        @unique @db.VarChar(50)
   dienthoai              String?       @db.Char(10)
   password_hash          String
-  role_id                Int           @default(2)
+  role_id                Int           @default(2) 
+  is_active Boolean @default(true)
+  reputation_score Int @default(100)
   role                   Role          @relation(fields: [role_id], references: [id])
   avatar                 String?
   coverImage             String?
@@ -65,6 +72,10 @@ model User {
   sessions      Session[]
   accounts      Account[]
 
+  notifications Notification[]
+  reputationAlertsAboutMe ReputationAlert[] @relation("ReputationAlertSubject")
+  receivedReputationAlerts ReputationAlert[] @relation("ReputationAlertRecipient")
+
   @@map("Users")
 }
 
@@ -78,6 +89,9 @@ model Group {
   members  GroupMember[]
   messages ChatMessage[]
   bills    Bill[]
+
+  notifications Notification[]
+  reputationAlerts ReputationAlert[]
 
   @@map("Groups")
 }
@@ -130,6 +144,7 @@ model Bill {
   items_sum   Int      @default(0) // Tổng tiền các món trước giảm giá/phụ phí
   grand_total Int      // Tổng thanh toán cuối cùng trên hóa đơn (VNĐ)
   created_by  String
+  due_date    DateTime?
   group_id    Int?     // Cho phép null nếu chia lẻ không thuộc nhóm cố định
   created_at  DateTime @default(now())
 
@@ -138,6 +153,9 @@ model Bill {
   items        BillItem[]
   participants BillParticipant[]
 
+  notifications Notification[]    //thông báo due date của bill
+
+  @@index([due_date])
   @@index([created_by])
   @@index([group_id])
   @@map("Bills")
@@ -166,6 +184,8 @@ model BillParticipant {
   name       String  @db.VarChar(100)
   total_owed Int     @default(0) // Số tiền cuối cùng người này phải trả (đã nhân tỷ lệ giảm giá/phụ phí)
   is_paid    Boolean @default(false)
+  paid_at    DateTime?
+  late_penalty_applied_at DateTime?
 
   bill   Bill            @relation(fields: [bill_id], references: [id], onDelete: Cascade)
   user   User?           @relation(fields: [user_id], references: [id], onDelete: SetNull)
@@ -236,4 +256,43 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+model Notification {
+  id         Int              @id @default(autoincrement())
+  user_id    String
+  bill_id    Int?
+  group_id   Int?
+  type       NotificationType
+  title      String           @db.VarChar(150)
+  message    String           @db.VarChar(500)
+  amount     Int?
+  due_date   DateTime?
+  is_read    Boolean          @default(false)
+  created_at DateTime         @default(now())
+
+  user  User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  bill  Bill?  @relation(fields: [bill_id], references: [id], onDelete: Cascade)
+  group Group? @relation(fields: [group_id], references: [id], onDelete: SetNull)
+
+  @@unique([user_id, bill_id, type])
+  @@index([user_id, is_read])
+  @@index([bill_id, type])
+  @@map("Notifications")
+}
+
+model ReputationAlert {
+  id                Int       @id @default(autoincrement())
+  subject_user_id   String
+  recipient_user_id String
+  group_id          Int?
+  score             Int
+  created_at        DateTime  @default(now())
+  read_at           DateTime?
+
+  subject   User   @relation("ReputationAlertSubject", fields: [subject_user_id], references: [id], onDelete: Cascade)
+  recipient User   @relation("ReputationAlertRecipient", fields: [recipient_user_id], references: [id], onDelete: Cascade)
+  group     Group? @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  @@index([recipient_user_id, created_at])
 }
